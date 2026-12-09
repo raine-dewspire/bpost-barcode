@@ -63,27 +63,27 @@
 <body class="min-h-screen overflow-x-clip antialiased selection:bg-amber-300 selection:text-slate-950">
 
   <!-- Top Header -->
-  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/90 px-4 py-3 shadow-lg">
+  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/90 px-3 sm:px-4 py-3 shadow-lg">
     <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-400 text-slate-950 font-black flex items-center justify-center text-sm shrink-0 shadow-md shadow-amber-500/20">
+      <div class="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-400 text-slate-950 font-black flex items-center justify-center text-sm shrink-0 shadow-md shadow-amber-500/20">
           bp
         </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h1 class="text-base font-extrabold tracking-tight text-white truncate">bpost QuickScan</h1>
-            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+        <div class="min-w-0 flex-1 overflow-hidden">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">bpost QuickScan</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">
               BARCODE &amp; QR
             </span>
           </div>
           <button
             type="button"
             onclick="handleHeaderSyncClick()"
-            class="flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-amber-300 transition truncate"
+            class="max-w-full flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-amber-300 transition overflow-hidden"
             title="Klik om te synchroniseren of cloud in te stellen"
           >
             <span id="sync-status-dot" class="inline-block w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
-            <span id="sync-status-text" class="truncate">Enkel lokaal (klik voor Drive)</span>
+            <span id="sync-status-text" class="truncate block">Enkel lokaal (klik voor Drive)</span>
           </button>
         </div>
       </div>
@@ -93,7 +93,7 @@
           type="button"
           id="header-shift-flow-btn"
           onclick="openShiftFlow()"
-          class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 active:scale-95 text-slate-950 font-extrabold text-xs transition shadow-md shadow-amber-400/20"
+          class="px-2.5 sm:px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 active:scale-95 text-slate-950 font-extrabold text-xs transition shadow-md shadow-amber-400/20 whitespace-nowrap"
         >
           ▶ Shift Flow
         </button>
@@ -101,7 +101,7 @@
           type="button"
           id="header-sync-btn"
           onclick="handleHeaderSyncClick()"
-          class="px-2.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 font-bold text-xs transition"
+          class="px-2.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 font-bold text-xs transition shrink-0"
           title="Synchroniseer met Google Drive"
         >
           🔄
@@ -862,6 +862,58 @@
           💾 Wijzigingen opslaan
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- Item Action Popup Modal (3 dots) -->
+  <div
+    id="item-action-modal"
+    class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-4"
+    onclick="if (event.target === this) closeItemActionModal()"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="max-w-sm w-full bg-slate-900 border border-slate-700 rounded-3xl p-4 space-y-2.5 shadow-2xl">
+      <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
+        <div class="min-w-0">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Acties</div>
+          <div id="action-modal-title" class="text-sm font-extrabold text-white truncate">Code</div>
+        </div>
+        <button
+          type="button"
+          onclick="closeItemActionModal()"
+          class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs shrink-0"
+        >
+          ✕
+        </button>
+      </div>
+
+      <button
+        type="button"
+        id="action-modal-edit-btn"
+        class="w-full py-2.5 px-3.5 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-extrabold text-xs text-left flex items-center gap-2.5 transition"
+      >
+        <span>✎</span>
+        <span>Bewerken</span>
+      </button>
+
+      <button
+        type="button"
+        id="action-modal-fav-btn"
+        class="w-full py-2.5 px-3.5 rounded-2xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-200 font-extrabold text-xs text-left flex items-center gap-2.5 transition"
+      >
+        <span>★</span>
+        <span id="action-modal-fav-label">Favoriet aan/uit</span>
+      </button>
+
+      <button
+        type="button"
+        id="action-modal-delete-btn"
+        class="w-full py-2.5 px-3.5 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-200 font-extrabold text-xs text-left flex items-center gap-2.5 transition"
+      >
+        <span>🗑</span>
+        <span>Verwijderen</span>
+      </button>
     </div>
   </div>
 
@@ -2156,44 +2208,22 @@
             onclick="selectAndCenterItem(this, '${escapeJs(item.id)}', ${seqJson}, ${idxPos})"
             class="flex-1 min-w-0 text-left"
           >
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 min-w-0">
               <span class="text-sm font-extrabold text-white truncate">${escapeHtml(item.name)}</span>
               <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${st.badge} shrink-0">${escapeHtml(st.label)}</span>
-              <span class="text-[10px] font-mono font-bold ${st.fmt} shrink-0">${escapeHtml(item.format)}</span>
             </div>
             <div class="text-xs font-mono text-slate-400 truncate mt-0.5">${item.isSecret ? '••••••' : escapeHtml(item.value)}</div>
           </button>
 
-          <div class="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onclick="openEditCodeModal('${escapeJs(item.id)}')"
-              class="w-8 h-8 sm:w-auto sm:h-auto sm:px-2.5 sm:py-1.5 flex items-center justify-center rounded-xl text-xs font-bold bg-slate-900 hover:bg-sky-950 border border-slate-700 hover:border-sky-400/50 text-sky-200 transition"
-              title="Bewerken"
-            >
-              ✎
-            </button>
-            <button
-              type="button"
-              onclick="toggleFavoriteItem('${escapeJs(item.id)}')"
-              class="w-8 h-8 sm:w-auto sm:h-auto sm:px-2.5 sm:py-1.5 flex items-center justify-center rounded-xl text-xs font-bold border transition ${
-                item.favorite
-                  ? 'bg-amber-400/20 border-amber-400/50 text-amber-300'
-                  : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-amber-200'
-              }"
-              title="Favoriet"
-            >
-              ★
-            </button>
-            <button
-              type="button"
-              onclick="deleteItemById('${escapeJs(item.id)}')"
-              class="w-8 h-8 sm:w-auto sm:h-auto sm:px-2.5 sm:py-1.5 flex items-center justify-center rounded-xl text-xs font-bold bg-slate-900 hover:bg-rose-950 border border-slate-700 hover:border-rose-500/50 text-slate-400 hover:text-rose-300 transition"
-              title="Verwijderen"
-            >
-              🗑
-            </button>
-          </div>
+          <button
+            type="button"
+            onclick="openItemActionModal('${escapeJs(item.id)}')"
+            class="w-9 h-9 flex items-center justify-center rounded-xl text-base font-black bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 shrink-0 transition"
+            title="Meer acties"
+            aria-label="Meer acties voor ${escapeHtml(item.name)}"
+          >
+            ⋮
+          </button>
         `;
         listEl.appendChild(row);
       });
@@ -2211,6 +2241,48 @@
     function quickOpenCameraAdd() {
       switchTab('add');
       setAddMode('camera');
+    }
+
+    function openItemActionModal(itemId) {
+      const item = items.find((i) => i.id === itemId);
+      if (!item) return;
+
+      const modal = document.getElementById('item-action-modal');
+      const titleEl = document.getElementById('action-modal-title');
+      const editBtn = document.getElementById('action-modal-edit-btn');
+      const favBtn = document.getElementById('action-modal-fav-btn');
+      const favLabel = document.getElementById('action-modal-fav-label');
+      const delBtn = document.getElementById('action-modal-delete-btn');
+
+      if (titleEl) titleEl.textContent = item.name;
+      if (favLabel) {
+        favLabel.textContent = item.favorite ? 'Verwijder uit Snelle Favorieten' : 'Zet vast in Snelle Favorieten';
+      }
+      if (editBtn) {
+        editBtn.onclick = () => {
+          closeItemActionModal();
+          openEditCodeModal(item.id);
+        };
+      }
+      if (favBtn) {
+        favBtn.onclick = async () => {
+          closeItemActionModal();
+          await toggleFavoriteItem(item.id);
+        };
+      }
+      if (delBtn) {
+        delBtn.onclick = async () => {
+          closeItemActionModal();
+          await deleteItemById(item.id);
+        };
+      }
+
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeItemActionModal() {
+      const modal = document.getElementById('item-action-modal');
+      if (modal) modal.classList.add('hidden');
     }
 
     function openEditCodeModal(itemId) {
@@ -2389,7 +2461,7 @@
             : `${categoryLabel(item.category)} · ${item.format}`);
       }
       if (metaEl) {
-        metaEl.textContent = `${item.format} · ${categoryLabel(item.category)} · Gebruikt: ${item.useCount}x`;
+        metaEl.textContent = `Type: ${item.format} · ${categoryLabel(item.category)} · Gebruikt: ${item.useCount}x`;
       }
       if (revealBtn) {
         revealBtn.classList.toggle('hidden', !item.isSecret);
