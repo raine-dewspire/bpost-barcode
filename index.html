@@ -1,0 +1,2790 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>bpost QuickScan — Barcodes &amp; QR</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bpost: {
+              yellow: '#FFCC00',
+              yellowDark: '#E5B800',
+              ink: '#111827',
+              slate: '#0F172A',
+              card: '#1E293B',
+              border: '#334155'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background:
+        radial-gradient(circle at 12% 0%, rgba(245, 158, 11, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 8%, rgba(56, 189, 248, 0.13), transparent 38%),
+        radial-gradient(circle at 50% 100%, rgba(16, 185, 129, 0.09), transparent 45%),
+        #0F172A;
+      color: #F8FAFC;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: 92px;
+    }
+    .scanner-stage {
+      background-color: #FFFFFF;
+      color: #000000;
+    }
+    .scanner-stage svg,
+    .scanner-stage canvas,
+    .scanner-stage img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-300 selection:text-slate-950">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/90 px-4 py-3 shadow-lg">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-400 text-slate-950 font-black flex items-center justify-center text-sm shrink-0 shadow-md shadow-amber-500/20">
+          bp
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-extrabold tracking-tight text-white truncate">bpost QuickScan</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+              BARCODE &amp; QR
+            </span>
+          </div>
+          <button
+            type="button"
+            onclick="handleHeaderSyncClick()"
+            class="flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-amber-300 transition truncate"
+            title="Klik om te synchroniseren of cloud in te stellen"
+          >
+            <span id="sync-status-dot" class="inline-block w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+            <span id="sync-status-text" class="truncate">Enkel lokaal (klik voor Drive)</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          id="header-shift-flow-btn"
+          onclick="openShiftFlow()"
+          class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 active:scale-95 text-slate-950 font-extrabold text-xs transition shadow-md shadow-amber-400/20"
+        >
+          ▶ Shift Flow
+        </button>
+        <button
+          type="button"
+          id="header-sync-btn"
+          onclick="handleHeaderSyncClick()"
+          class="px-2.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 font-bold text-xs transition"
+          title="Synchroniseer met Google Drive"
+        >
+          🔄
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
+
+    <!-- TAB 1: QUICK SCAN -->
+    <section id="tab-scan" class="space-y-2.5">
+
+      <!-- Shift Quick-Repeat Bar -->
+      <div class="bg-slate-900/90 border border-amber-400/25 rounded-2xl p-3.5 space-y-2.5 shadow-md">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-amber-400">⚡ Vandaag · Snelle herhaling</span>
+          <span id="total-items-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">0 codes</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            id="active-route-btn"
+            onclick="openActiveRoute()"
+            class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500/15 via-slate-800/95 to-slate-800 hover:from-amber-500/25 border border-amber-400/45 text-left transition"
+          >
+            <div class="min-w-0">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Actieve Ronde (opnieuw scannen)</div>
+              <div id="active-route-label" class="text-sm font-extrabold text-white truncate">Geen actieve ronde gekozen</div>
+            </div>
+            <span class="w-8 h-8 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-300 font-black text-sm flex items-center justify-center shrink-0">⛶</span>
+          </button>
+
+          <button
+            type="button"
+            id="last-scanned-btn"
+            onclick="openLastScanned()"
+            class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500/10 via-slate-800/95 to-slate-800 hover:from-sky-500/20 border border-sky-500/35 text-left transition"
+          >
+            <div class="min-w-0">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">Laatst geopend</div>
+              <div id="last-scanned-label" class="text-sm font-bold text-slate-100 truncate">Nog niets geopend</div>
+            </div>
+            <span class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-300 font-black text-sm flex items-center justify-center shrink-0">↺</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Pinned Favorites Grid -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-3 shadow-md">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">★ Snelle Favorieten</h2>
+          <button
+            type="button"
+            id="sort-mode-btn"
+            onclick="toggleSortMode()"
+            class="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-[11px] font-bold text-indigo-200 transition"
+          >
+            Sorteer: Opgeslagen
+          </button>
+        </div>
+        <div id="favorites-grid" class="flex sm:grid sm:grid-cols-3 gap-2 overflow-x-auto sm:overflow-visible no-scrollbar pb-1 sm:pb-0"></div>
+      </div>
+
+      <!-- Dedicated Route Selector Dropdown -->
+      <div class="bg-slate-900/90 border border-sky-500/25 rounded-2xl p-3.5 space-y-2.5 shadow-md">
+        <div class="flex items-center justify-between gap-2">
+          <label for="route-dropdown" class="text-xs font-extrabold uppercase tracking-wider text-sky-300">
+            🗺 Kies een opgeslagen ronde
+          </label>
+          <span id="route-count-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">0 rondes</span>
+        </div>
+        <div class="flex gap-2">
+          <select
+            id="route-dropdown"
+            onchange="onRouteDropdownChange(this.value)"
+            class="flex-1 bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white outline-none"
+          >
+            <option value="">-- Selecteer een ronde (PAZ / RES / PAK) --</option>
+          </select>
+          <button
+            type="button"
+            onclick="openSelectedRouteFromDropdown()"
+            class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 hover:from-sky-300 hover:to-cyan-200 text-slate-950 font-extrabold text-sm shrink-0 transition shadow"
+          >
+            Open
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & Filter All Saved Codes -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-3 shadow-md">
+        <div class="flex flex-col sm:flex-row gap-2">
+          <div class="flex-1 flex gap-1.5">
+            <input
+              type="search"
+              id="search-input"
+              oninput="renderItemsList()"
+              placeholder="Zoek op naam, ronde (RES-059), printer of barcode..."
+              class="flex-1 min-w-0 bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 outline-none"
+            />
+            <button
+              type="button"
+              onclick="quickOpenCameraAdd()"
+              class="px-3 py-2 rounded-xl bg-gradient-to-r from-sky-500/25 to-cyan-500/20 hover:from-sky-500/35 hover:to-cyan-500/30 border border-sky-400/50 text-sky-200 font-extrabold text-xs shrink-0 transition"
+              title="Snel scannen met camera en opslaan"
+            >
+              📷 Scan
+            </button>
+          </div>
+          <select
+            id="category-filter"
+            onchange="renderItemsList()"
+            class="bg-slate-950 border border-slate-700 focus:border-indigo-400 rounded-xl px-3 py-2 text-sm font-semibold text-indigo-200 outline-none"
+          >
+            <option value="all">Alle categorieën</option>
+            <option value="auth">Login / Stamnummer / Wachtwoord</option>
+            <option value="route">Rondes</option>
+            <option value="printer">Printers</option>
+            <option value="van">Wagen / Bestelbus</option>
+            <option value="other">Overig</option>
+          </select>
+        </div>
+
+        <div id="items-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ADD / SCAN CODE -->
+    <section id="tab-add" class="hidden space-y-4">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-4 shadow-md">
+        <div>
+          <h2 class="text-base font-extrabold text-white">Nieuwe barcode of QR-code toevoegen</h2>
+          <p class="text-xs text-slate-400">Maak een code aan via tekst, scan live met je camera, of kies een foto/afbeelding.</p>
+        </div>
+
+        <!-- Mode Switcher -->
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            id="add-mode-text-btn"
+            onclick="setAddMode('text')"
+            class="py-2 px-3 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs transition shadow"
+          >
+            ⌨ Tekst / Code
+          </button>
+          <button
+            type="button"
+            id="add-mode-camera-btn"
+            onclick="setAddMode('camera')"
+            class="py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold text-xs transition"
+          >
+            📷 Live Camera
+          </button>
+          <button
+            type="button"
+            id="add-mode-image-btn"
+            onclick="setAddMode('image')"
+            class="py-2 px-3 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/35 text-violet-200 font-bold text-xs transition"
+          >
+            🖼 Foto / Bestand
+          </button>
+        </div>
+
+        <!-- Camera Box -->
+        <div id="camera-panel" class="hidden space-y-2.5 bg-slate-950 border border-sky-500/30 rounded-2xl p-3">
+          <div id="qr-reader" class="w-full overflow-hidden rounded-xl bg-black"></div>
+          <div class="flex items-center justify-between gap-2">
+            <span id="camera-status-text" class="text-xs text-sky-300">Camera klaar om te starten.</span>
+            <div class="flex gap-2">
+              <button
+                type="button"
+                onclick="startLiveCamera()"
+                class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
+              >
+                Start Camera
+              </button>
+              <button
+                type="button"
+                onclick="stopLiveCamera()"
+                class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs"
+              >
+                Stop
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Image Upload / Capture Box -->
+        <div id="image-panel" class="hidden space-y-3 bg-slate-950 border border-violet-500/30 rounded-2xl p-3.5">
+          <div class="flex flex-col sm:flex-row gap-2">
+            <label class="flex-1 cursor-pointer px-3.5 py-2.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/35 text-center text-xs font-bold text-violet-200 transition">
+              📁 Kies afbeelding of neem foto
+              <input
+                type="file"
+                id="barcode-image-input"
+                accept="image/*"
+                capture="environment"
+                onchange="handleImageFileSelected(event)"
+                class="hidden"
+              />
+            </label>
+          </div>
+          <div id="image-preview-wrap" class="hidden space-y-2">
+            <img id="image-upload-preview" alt="Geselecteerde barcode afbeelding" class="max-h-48 rounded-xl mx-auto border border-slate-700 bg-white p-1" />
+            <p id="image-decode-status" class="text-xs text-amber-300 text-center font-semibold"></p>
+          </div>
+        </div>
+
+        <!-- Form Fields -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="new-code-name" class="block text-xs font-bold text-slate-300 mb-1">Naam / Label</label>
+            <input
+              type="text"
+              id="new-code-name"
+              oninput="updateLivePreview()"
+              placeholder="bijv. RES-059 of Printer Zaal Links"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm text-white outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="new-code-value" class="block text-xs font-bold text-slate-300 mb-1">Barcode-inhoud / Tekst</label>
+            <input
+              type="text"
+              id="new-code-value"
+              oninput="updateLivePreview()"
+              placeholder="bijv. R0002911795"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2 text-sm font-mono text-white outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="new-code-format" class="block text-xs font-bold text-slate-300 mb-1">Formaat</label>
+            <select
+              id="new-code-format"
+              onchange="updateLivePreview()"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm font-semibold text-white outline-none"
+            >
+              <option value="CODE128">CODE128 (Standaard bpost)</option>
+              <option value="QR">QR CODE</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="new-code-category" class="block text-xs font-bold text-slate-300 mb-1">Categorie</label>
+            <select
+              id="new-code-category"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-violet-400 rounded-xl px-3.5 py-2 text-sm font-semibold text-white outline-none"
+            >
+              <option value="route">Ronde</option>
+              <option value="auth">Login / Stamnummer / Wachtwoord</option>
+              <option value="printer">Printer</option>
+              <option value="van">Wagen / Bestelbus</option>
+              <option value="other">Overig</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="inline-flex items-center gap-2 text-xs font-bold text-amber-200 cursor-pointer">
+          <input type="checkbox" id="new-code-favorite" checked class="w-4 h-4 rounded accent-amber-400" />
+          Vastzetten bij Snelle Favorieten
+        </label>
+
+        <!-- Live Preview Box -->
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold text-slate-400">Live Voorbeeld</div>
+          <div id="live-preview-stage" class="scanner-stage rounded-2xl p-4 min-h-[130px] flex flex-col items-center justify-center border-2 border-slate-700 shadow-inner">
+            <div id="live-preview-content" class="w-full flex items-center justify-center"></div>
+            <div id="live-preview-caption" class="mt-2 text-xs font-mono font-bold text-slate-700"></div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onclick="saveNewCodeItem()"
+            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-extrabold text-sm transition shadow"
+          >
+            💾 Opslaan in App &amp; Drive
+          </button>
+          <button
+            type="button"
+            onclick="clearAddForm()"
+            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm transition"
+          >
+            Wissen
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SETTINGS (SHIFT FLOW, WORKFLOW, JSON & DRIVE) -->
+    <section id="tab-backup" class="hidden space-y-4">
+
+      <!-- Shift Flow & Workflow Card (moved to Settings tab) -->
+      <div class="bg-slate-900/90 border border-emerald-500/25 rounded-2xl p-4 space-y-3 shadow-md">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-white">Shift Flow &amp; Workflow Stappen</h2>
+            <p class="text-xs text-slate-400">Beheer je ochtendstappen, pas de volgorde aan of start de Shift Flow.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              id="toggle-workflow-editor-btn"
+              onclick="toggleWorkflowEditor()"
+              class="px-3 py-1.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/40 text-xs font-extrabold text-violet-200 transition"
+            >
+              ✎ Bewerk workflow
+            </button>
+            <button
+              type="button"
+              onclick="resetShiftChecklist()"
+              class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-950/70 border border-slate-700 hover:border-rose-500/40 text-xs font-bold text-slate-300 hover:text-rose-200 transition"
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              onclick="openShiftFlow()"
+              class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-extrabold text-xs transition shadow"
+            >
+              ▶ Start Shift Flow
+            </button>
+          </div>
+        </div>
+
+        <div id="shift-checklist-container" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+        <!-- Workflow Editor Panel -->
+        <div id="workflow-editor-panel" class="hidden pt-2 border-t border-slate-800 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-violet-300">Workflow stappen aanpassen</span>
+            <button
+              type="button"
+              onclick="restoreDefaultWorkflow()"
+              class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-950/70 border border-slate-700 hover:border-amber-400/40 text-[11px] font-bold text-amber-200 transition"
+            >
+              Standaard workflow herstellen
+            </button>
+          </div>
+
+          <div id="workflow-steps-editor" class="space-y-2"></div>
+
+          <div class="bg-slate-950/90 border border-violet-500/25 rounded-xl p-2.5 space-y-2">
+            <div class="text-[11px] font-bold text-violet-200">+ Nieuwe stap toevoegen</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                type="text"
+                id="new-step-label"
+                placeholder="Stapnaam (bijv. 7. Scanner)"
+                class="bg-slate-900 border border-slate-700 focus:border-violet-400 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none"
+              />
+              <select
+                id="new-step-matcher"
+                onchange="onNewStepMatcherChange()"
+                class="bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white outline-none"
+              >
+                <option value="auth">Categorie: Login / Stamnummer / Wachtwoord</option>
+                <option value="route">Categorie: Ronde (Actieve / Eerste ronde)</option>
+                <option value="printer">Categorie: Printer</option>
+                <option value="van">Categorie: Wagen / Bestelbus</option>
+                <option value="other">Categorie: Overig</option>
+                <option value="item">Specifieke opgeslagen code...</option>
+              </select>
+              <select
+                id="new-step-item-id"
+                class="hidden bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white outline-none"
+              ></select>
+            </div>
+            <button
+              type="button"
+              onclick="addWorkflowStep()"
+              class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-violet-400 to-fuchsia-300 hover:from-violet-300 hover:to-fuchsia-200 text-slate-950 font-extrabold text-xs transition"
+            >
+              ➕ Stap toevoegen aan workflow
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Google Drive & Multi-Device Cloud Card -->
+      <div class="bg-slate-900/90 border border-emerald-500/25 rounded-2xl p-4 space-y-3.5 shadow-md">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-white">Google Drive &amp; Cloud Synchronisatie</h2>
+            <p class="text-xs text-slate-400">Bewaar en synchroniseer je JSON-bestand automatisch over meerdere toestellen.</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            Google Drive JSON
+          </span>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-950/90 border border-sky-500/25 text-xs text-slate-300 space-y-1.5">
+          <p class="font-bold text-amber-300">Hoe werkt dit op meerdere toestellen met Google Drive?</p>
+          <p>
+            1. Maak in Google Cloud Console een <strong>OAuth 2.0 Client ID (Web application)</strong> aan en voeg de URL/oorsprong toe waarvandaan je dit HTML-bestand opent (bijv. <code>http://localhost:8080</code> of je HTTPS-URL; let op: <code>file://</code> wordt door Google Identity Services vaak geblokkeerd zonder lokale server of hosting).
+          </p>
+          <p>
+            2. Vul je Client ID in (of zet hem vast in <code>HARDCODED_CLOUD_CONFIG</code> onderaan het script), klik op <strong>Opslaan &amp; Verbinden</strong> en log in met je Google-account. De app maakt of vindt automatisch <code id="doc-drive-filename" class="text-emerald-300">bpost_barcodes_2026.json</code> in je Google Drive en synchroniseert wijzigingen.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="cloud-mode-input" class="block text-xs font-bold text-slate-300 mb-1">Synchronisatie-modus</label>
+            <select
+              id="cloud-mode-input"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded-xl px-3 py-2 text-sm font-semibold text-white outline-none"
+            >
+              <option value="google_drive">Google Drive (JSON-bestand)</option>
+              <option value="apps_script">Google Apps Script Web App</option>
+              <option value="rest_api">Eigen REST API</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="cloud-url-input" class="block text-xs font-bold text-slate-300 mb-1">Google OAuth Client ID (of Endpoint URL)</label>
+            <input
+              type="text"
+              id="cloud-url-input"
+              placeholder="1234567890-xxxx.apps.googleusercontent.com"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-xl px-3 py-2 text-sm font-mono text-white outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="drive-filename-input" class="block text-xs font-bold text-slate-300 mb-1">JSON Bestandsnaam op Drive</label>
+            <input
+              type="text"
+              id="drive-filename-input"
+              oninput="updateDocFilenameHint()"
+              placeholder="bpost_barcodes_2026.json"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded-xl px-3 py-2 text-sm font-mono text-white outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="drive-fileid-input" class="block text-xs font-bold text-slate-300 mb-1">Drive File ID (optioneel, automatisch)</label>
+            <input
+              type="text"
+              id="drive-fileid-input"
+              placeholder="Wordt automatisch ingevuld na zoeken/aanmaken"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-400 rounded-xl px-3 py-2 text-sm font-mono text-slate-300 outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="drive-session-minutes-input" class="block text-xs font-bold text-slate-300 mb-1">Sessie-duur (minuten, 1–120)</label>
+            <input
+              type="number"
+              id="drive-session-minutes-input"
+              min="1"
+              max="120"
+              value="60"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 text-sm text-white outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="cloud-token-input" class="block text-xs font-bold text-slate-300 mb-1">PIN / Bearer Token (enkel Apps Script / API)</label>
+            <input
+              type="password"
+              id="cloud-token-input"
+              placeholder="Optioneel"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 text-sm text-white outline-none"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2.5 pt-1">
+          <button
+            type="button"
+            onclick="saveAndConnectCloud()"
+            class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm transition shadow"
+          >
+            💾 Opslaan &amp; Verbinden
+          </button>
+          <button
+            type="button"
+            onclick="syncFromCloud(true)"
+            class="px-4 py-2 rounded-xl bg-sky-600/90 hover:bg-sky-500 text-white font-bold text-sm transition shadow"
+          >
+            🔄 Nu ophalen uit Cloud / Drive
+          </button>
+          <button
+            type="button"
+            onclick="pushAllToCloud(true)"
+            class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-400/35 text-amber-200 font-semibold text-sm transition"
+          >
+            ⬆️ Alles nu naar Cloud / Drive schrijven
+          </button>
+        </div>
+      </div>
+
+      <!-- Local JSON Export / Import / Raw Editor -->
+      <div class="bg-slate-900/90 border border-indigo-500/25 rounded-2xl p-4 space-y-3.5 shadow-md">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-white">Lokaal JSON-bestand &amp; Editor</h2>
+            <p class="text-xs text-slate-400">Exporteer een <code>.json</code> back-up, importeer een bestand (Samenvoegen of Vervangen) of bewerk JSON direct.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select
+              id="import-strategy-select"
+              class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-indigo-200 outline-none"
+            >
+              <option value="merge">Samenvoegen (Merge)</option>
+              <option value="replace">Alles vervangen (Replace)</option>
+            </select>
+            <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-xs font-bold text-sky-200 transition">
+              📂 Kies .json
+              <input type="file" id="json-file-input" accept=".json,application/json" onchange="handleJsonFileImport(event)" class="hidden" />
+            </label>
+            <button
+              type="button"
+              onclick="exportJsonFile()"
+              class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-extrabold text-xs transition"
+            >
+              ⬇ Download .json
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="raw-json-editor"
+          rows="12"
+          spellcheck="false"
+          class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded-xl p-3 text-xs font-mono text-emerald-300 outline-none"
+        ></textarea>
+
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onclick="refreshRawJsonEditor()"
+            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition"
+          >
+            Herlaad JSON uit geheugen
+          </button>
+          <button
+            type="button"
+            onclick="applyRawJsonEditor()"
+            class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-extrabold text-xs transition"
+          >
+            Pas JSON toe &amp; synchroniseer
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 shadow-2xl">
+    <div class="max-w-3xl mx-auto grid grid-cols-3 gap-1.5 p-1.5">
+      <button
+        type="button"
+        id="nav-btn-scan"
+        onclick="switchTab('scan')"
+        class="py-2 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-extrabold text-xs flex flex-col items-center justify-center gap-0.5 transition shadow"
+      >
+        <span>⛶ Snelle Scan</span>
+      </button>
+      <button
+        type="button"
+        id="nav-btn-add"
+        onclick="switchTab('add')"
+        class="py-2 px-3 rounded-xl text-sky-200/90 hover:bg-sky-500/15 border border-transparent hover:border-sky-500/30 font-bold text-xs flex flex-col items-center justify-center gap-0.5 transition"
+      >
+        <span>➕ Code Toevoegen</span>
+      </button>
+      <button
+        type="button"
+        id="nav-btn-backup"
+        onclick="switchTab('backup')"
+        class="py-2 px-3 rounded-xl text-emerald-200/90 hover:bg-emerald-500/15 border border-transparent hover:border-emerald-500/30 font-bold text-xs flex flex-col items-center justify-center gap-0.5 transition"
+      >
+        <span>⚙ Settings</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- High-Contrast Scanner Modal -->
+  <div
+    id="scanner-modal"
+    class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-sm flex flex-col justify-between p-3 sm:p-5"
+    role="dialog"
+    aria-modal="true"
+  >
+    <!-- Modal Top Bar -->
+    <div class="max-w-2xl w-full mx-auto flex items-center justify-between gap-2 text-white">
+      <div class="min-w-0">
+        <div id="modal-flow-badge" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">Barcode Weergave</div>
+        <h3 id="modal-item-title" class="text-lg font-extrabold truncate">Code</h3>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onclick="closeScannerModal()"
+          class="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 font-extrabold text-xs transition"
+        >
+          ✕ Sluiten
+        </button>
+      </div>
+    </div>
+
+    <!-- Pure White High-Contrast Barcode Stage -->
+    <div
+      id="modal-swipe-area"
+      class="scanner-stage max-w-2xl w-full mx-auto rounded-3xl p-5 sm:p-8 shadow-2xl border-4 border-amber-400/70 flex flex-col items-center justify-center text-center my-auto min-h-[260px]"
+    >
+      <div id="modal-barcode-container" class="w-full flex items-center justify-center"></div>
+
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+        <span id="modal-code-value" class="font-mono text-base sm:text-lg font-black tracking-wider text-black px-3 py-1 rounded-lg bg-slate-100 border border-slate-300"></span>
+        <button
+          type="button"
+          id="modal-reveal-btn"
+          onclick="toggleModalSecretReveal()"
+          class="hidden px-2.5 py-1 rounded-lg bg-amber-300 hover:bg-amber-400 text-slate-950 font-bold text-xs"
+        >
+          👁 Toon/Verberg
+        </button>
+        <button
+          type="button"
+          onclick="copyModalValue()"
+          class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 border border-sky-300 text-sky-950 font-bold text-xs"
+        >
+          Kopieer
+        </button>
+      </div>
+      <div id="modal-item-meta" class="mt-1.5 text-xs font-semibold text-slate-600"></div>
+    </div>
+
+    <!-- Modal Bottom Navigation & Shift Flow Controls -->
+    <div class="max-w-2xl w-full mx-auto space-y-2">
+      <div class="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          onclick="stepScannerModal(-1)"
+          class="py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-extrabold text-sm transition"
+        >
+          ← Vorige
+        </button>
+        <button
+          type="button"
+          id="modal-check-next-btn"
+          onclick="checkOffCurrentStepAndNext()"
+          class="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm transition shadow"
+        >
+          ✓ Afvinken &amp; Volgende
+        </button>
+        <button
+          type="button"
+          onclick="stepScannerModal(1)"
+          class="py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-extrabold text-sm transition shadow"
+        >
+          Volgende →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Existing Code Modal -->
+  <div
+    id="edit-code-modal"
+    class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="max-w-lg w-full bg-slate-900 border border-sky-400/40 rounded-3xl p-4 sm:p-5 space-y-3.5 shadow-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">Code bewerken</span>
+          <h3 class="text-base font-extrabold text-white">Barcode of QR aanpassen</h3>
+        </div>
+        <button
+          type="button"
+          onclick="closeEditCodeModal()"
+          class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs"
+        >
+          ✕ Sluiten
+        </button>
+      </div>
+
+      <input type="hidden" id="edit-code-id" />
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="edit-code-name" class="block text-xs font-bold text-slate-300 mb-1">Naam / Label</label>
+          <input
+            type="text"
+            id="edit-code-name"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 text-sm text-white outline-none"
+          />
+        </div>
+        <div>
+          <label for="edit-code-value" class="block text-xs font-bold text-slate-300 mb-1">Barcode-inhoud / Tekst</label>
+          <input
+            type="text"
+            id="edit-code-value"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-xl px-3 py-2 text-sm font-mono text-white outline-none"
+          />
+        </div>
+        <div>
+          <label for="edit-code-format" class="block text-xs font-bold text-slate-300 mb-1">Formaat</label>
+          <select
+            id="edit-code-format"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 text-sm font-semibold text-white outline-none"
+          >
+            <option value="CODE128">CODE128</option>
+            <option value="QR">QR CODE</option>
+          </select>
+        </div>
+        <div>
+          <label for="edit-code-category" class="block text-xs font-bold text-slate-300 mb-1">Categorie</label>
+          <select
+            id="edit-code-category"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-violet-400 rounded-xl px-3 py-2 text-sm font-semibold text-white outline-none"
+          >
+            <option value="route">Ronde</option>
+            <option value="auth">Login / Stamnummer / Wachtwoord</option>
+            <option value="printer">Printer</option>
+            <option value="van">Wagen / Bestelbus</option>
+            <option value="other">Overig</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4 pt-1">
+        <label class="inline-flex items-center gap-2 text-xs font-bold text-amber-200 cursor-pointer">
+          <input type="checkbox" id="edit-code-favorite" class="w-4 h-4 rounded accent-amber-400" />
+          Snelle Favoriet
+        </label>
+        <label class="inline-flex items-center gap-2 text-xs font-bold text-rose-200 cursor-pointer">
+          <input type="checkbox" id="edit-code-secret" class="w-4 h-4 rounded accent-rose-400" />
+          Verborgen / Wachtwoord maskeren
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button
+          type="button"
+          onclick="closeEditCodeModal()"
+          class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs"
+        >
+          Annuleren
+        </button>
+        <button
+          type="button"
+          onclick="saveEditedCodeItem()"
+          class="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-extrabold text-xs shadow"
+        >
+          💾 Wijzigingen opslaan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div
+    id="toast-banner"
+    class="hidden fixed top-16 inset-x-4 z-50 max-w-md mx-auto bg-slate-900/95 border border-amber-400/70 text-amber-100 text-xs font-bold px-4 py-3 rounded-2xl shadow-xl text-center"
+  ></div>
+
+  <script>
+    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+    const DEFAULT_DRIVE_SESSION_MINUTES = 60;
+    const DEFAULT_DRIVE_FILE_NAME = 'bpost_barcodes_2026.json';
+
+    const STORAGE_ITEMS_KEY = 'bpost_quickscan_items_v1';
+    const STORAGE_ACTIVE_ROUTE_KEY = 'bpost_quickscan_active_route_v1';
+    const STORAGE_CHECKLIST_KEY = 'bpost_quickscan_checklist_v1';
+    const STORAGE_SORT_MODE_KEY = 'bpost_quickscan_sort_mode_v1';
+    const STORAGE_DRIVE_SESSION_KEY = 'bpost_quickscan_drive_session_v1';
+    const STORAGE_CLOUD_CFG_KEY = 'bpost_quickscan_cloud_cfg_v1';
+
+    // Vul hier eventueel je vaste OAuth Web Client ID in voor meerdere toestellen
+    const HARDCODED_CLOUD_CONFIG = {
+      mode: 'google_drive',
+      urlOrClientId: '',
+      driveFileName: DEFAULT_DRIVE_FILE_NAME,
+      driveFileId: '',
+      sessionMinutes: DEFAULT_DRIVE_SESSION_MINUTES,
+    };
+
+    const DEFAULT_ITEMS = [
+      {
+        id: 'sample_auth_1',
+        name: 'Stamnummer',
+        value: '123456',
+        format: 'QR',
+        category: 'auth',
+        favorite: true,
+        isSecret: false,
+        useCount: 0,
+        lastUsedAt: null,
+        imageData: null,
+      },
+      {
+        id: 'sample_auth_2',
+        name: 'Wachtwoord',
+        value: 'Bpost2026!',
+        format: 'QR',
+        category: 'auth',
+        favorite: true,
+        isSecret: true,
+        useCount: 0,
+        lastUsedAt: null,
+        imageData: null,
+      },
+      {
+        id: 'sample_printer_1',
+        name: 'Printer Zaal Links',
+        value: 'PRN-L-01',
+        format: 'CODE128',
+        category: 'printer',
+        favorite: true,
+        isSecret: false,
+        useCount: 0,
+        lastUsedAt: null,
+        imageData: null,
+      },
+      {
+        id: 'sample_route_1',
+        name: 'RES-059',
+        value: 'R0002911795',
+        format: 'CODE128',
+        category: 'route',
+        favorite: true,
+        isSecret: false,
+        useCount: 0,
+        lastUsedAt: null,
+        imageData: null,
+      },
+      {
+        id: 'sample_van_1',
+        name: 'Bestelbus / Wagen',
+        value: 'VAN-5200',
+        format: 'CODE128',
+        category: 'van',
+        favorite: true,
+        isSecret: false,
+        useCount: 0,
+        lastUsedAt: null,
+        imageData: null,
+      },
+    ];
+
+    const DEFAULT_CHECKLIST = [
+      { id: 'step_1', label: '1. Stamnummer', matcher: 'auth', indexHint: 0, itemId: null, done: false },
+      { id: 'step_2', label: '2. Wachtwoord', matcher: 'auth', indexHint: 1, itemId: null, done: false },
+      { id: 'step_3', label: '3. Ronde (1x)', matcher: 'route', indexHint: null, itemId: null, done: false },
+      { id: 'step_4', label: '4. Printer', matcher: 'printer', indexHint: null, itemId: null, done: false },
+      { id: 'step_5', label: '5. Ronde (2x)', matcher: 'route', indexHint: null, itemId: null, done: false },
+      { id: 'step_6', label: '6. Wagen / Bus', matcher: 'van', indexHint: null, itemId: null, done: false },
+    ];
+
+    let items = loadInitialItems();
+    let activeRouteId = loadJsonStorage(STORAGE_ACTIVE_ROUTE_KEY, null);
+    let shiftChecklist = loadJsonStorage(STORAGE_CHECKLIST_KEY, DEFAULT_CHECKLIST);
+    let sortByUsage = localStorage.getItem(STORAGE_SORT_MODE_KEY) === 'usage';
+    let lastScannedId = null;
+
+    let modalSequence = [];
+    let modalPosition = 0;
+    let isShiftFlowActive = false;
+    let currentChecklistStepIdx = null;
+    let modalSecretRevealed = false;
+
+    let html5QrScanner = null;
+    let capturedImageDataUrl = null;
+    let toastTimeout = null;
+
+    // Cloud & Google Drive state
+    let driveAccessToken = null;
+    let driveTokenExpiry = 0;
+    let isSyncing = false;
+    let cloudConfig = loadCloudConfig();
+
+    function loadJsonStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return Array.isArray(fallback) ? fallback.map((x) => ({ ...x })) : fallback;
+        return JSON.parse(raw);
+      } catch (e) {
+        return Array.isArray(fallback) ? fallback.map((x) => ({ ...x })) : fallback;
+      }
+    }
+
+    function loadInitialItems() {
+      const parsed = loadJsonStorage(STORAGE_ITEMS_KEY, null);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return normalizeImportedItems(parsed);
+      }
+      return DEFAULT_ITEMS.map((x) => ({ ...x }));
+    }
+
+    function normalizeCategory(rawCat, name, value) {
+      const c = String(rawCat || '').toLowerCase().trim();
+      if (['auth', 'login', 'user', 'password', 'stamnummer', 'wachtwoord'].includes(c)) return 'auth';
+      if (['route', 'ronde', 'rondes'].includes(c)) return 'route';
+      if (['printer', 'printers'].includes(c)) return 'printer';
+      if (['van', 'vehicle', 'car', 'wagen', 'bus'].includes(c)) return 'van';
+
+      const combined = `${name || ''} ${value || ''}`.toLowerCase();
+      if (combined.includes('stamnummer') || combined.includes('wachtwoord') || combined.includes('password')) return 'auth';
+      if (combined.includes('printer')) return 'printer';
+      if (combined.includes('jannes') || combined.includes('wagen') || combined.includes('van')) return 'van';
+      if (/(paz-|res-|pak-|r000)/i.test(combined)) return 'route';
+      return 'other';
+    }
+
+    function normalizeFormat(rawFmt, value) {
+      const f = String(rawFmt || '').toUpperCase().trim();
+      if (f.includes('QR')) return 'QR';
+      if (f.includes('128') || f.includes('39') || f.includes('CODE')) return 'CODE128';
+      const v = String(value || '');
+      if (v.length > 24 || v.includes('http')) return 'QR';
+      return 'CODE128';
+    }
+
+    function normalizeImportedItems(list) {
+      if (!Array.isArray(list)) return [];
+      return list
+        .filter((it) => it && (it.value !== undefined || it.text !== undefined))
+        .map((it, idx) => {
+          const name = String(it.name || it.notes || it.label || it.value || it.text || `Code ${idx + 1}`).trim();
+          const value = String(it.value ?? it.text ?? '').trim();
+          const category = normalizeCategory(it.category, name, value);
+          const format = normalizeFormat(it.format, value);
+          const isSecret =
+            typeof it.isSecret === 'boolean'
+              ? it.isSecret
+              : category === 'auth' && name.toLowerCase().includes('wachtwoord');
+          return {
+            id: String(it.id || `item_${Date.now()}_${idx}`),
+            name,
+            value,
+            format,
+            category,
+            favorite: Boolean(it.favorite),
+            isSecret,
+            useCount: Number(it.useCount) || 0,
+            lastUsedAt: it.lastUsedAt || null,
+            imageData: it.imageData || null,
+          };
+        })
+        .filter((it) => it.value.length > 0);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast-banner');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 3200);
+    }
+
+    function setSyncVisual(state, label) {
+      const dot = document.getElementById('sync-status-dot');
+      const text = document.getElementById('sync-status-text');
+      if (text && label) text.textContent = label;
+      if (!dot) return;
+
+      dot.className = 'inline-block w-2 h-2 rounded-full shrink-0 ';
+      if (state === 'ok') {
+        dot.className += 'bg-emerald-400';
+      } else if (state === 'syncing') {
+        dot.className += 'bg-amber-400 animate-pulse';
+      } else if (state === 'error') {
+        dot.className += 'bg-rose-500';
+      } else {
+        dot.className += 'bg-slate-500';
+      }
+    }
+
+    function updateBadges() {
+      const badge = document.getElementById('total-items-badge');
+      if (badge) {
+        badge.textContent = `${items.length} code${items.length === 1 ? '' : 's'}`;
+      }
+      const routeBadge = document.getElementById('route-count-badge');
+      const routes = getRouteItems();
+      if (routeBadge) {
+        routeBadge.textContent = `${routes.length} ronde${routes.length === 1 ? '' : 's'}`;
+      }
+    }
+
+    function persistLocal() {
+      try {
+        localStorage.setItem(STORAGE_ITEMS_KEY, JSON.stringify(items));
+        localStorage.setItem(STORAGE_ACTIVE_ROUTE_KEY, JSON.stringify(activeRouteId));
+        localStorage.setItem(STORAGE_CHECKLIST_KEY, JSON.stringify(shiftChecklist));
+        localStorage.setItem(STORAGE_SORT_MODE_KEY, sortByUsage ? 'usage' : 'saved');
+      } catch (e) {}
+      updateBadges();
+      refreshRawJsonEditor();
+    }
+
+    async function persistBarcodeChange() {
+      persistLocal();
+      if (!cloudConfig.urlOrClientId) return;
+      if (cloudConfig.mode === 'google_drive') {
+        await pushAllToCloud(false);
+      }
+    }
+
+    // --- GOOGLE DRIVE & CLOUD SYNC ---
+    function loadCloudConfig() {
+      let saved = {};
+      try {
+        saved = JSON.parse(localStorage.getItem(STORAGE_CLOUD_CFG_KEY) || '{}');
+      } catch (e) {
+        saved = {};
+      }
+      return {
+        mode: saved.mode || HARDCODED_CLOUD_CONFIG.mode || 'google_drive',
+        urlOrClientId: (
+          saved.urlOrClientId ||
+          HARDCODED_CLOUD_CONFIG.urlOrClientId ||
+          ''
+        ).replace(/\/+$/, ''),
+        token: saved.token || '',
+        driveFileName:
+          saved.driveFileName ||
+          HARDCODED_CLOUD_CONFIG.driveFileName ||
+          DEFAULT_DRIVE_FILE_NAME,
+        driveFileId: saved.driveFileId || HARDCODED_CLOUD_CONFIG.driveFileId || '',
+        sessionMinutes:
+          saved.sessionMinutes ||
+          HARDCODED_CLOUD_CONFIG.sessionMinutes ||
+          DEFAULT_DRIVE_SESSION_MINUTES,
+      };
+    }
+
+    function populateCloudInputsFromConfig() {
+      const modeEl = document.getElementById('cloud-mode-input');
+      const urlEl = document.getElementById('cloud-url-input');
+      const fnEl = document.getElementById('drive-filename-input');
+      const fidEl = document.getElementById('drive-fileid-input');
+      const minsEl = document.getElementById('drive-session-minutes-input');
+      const tokEl = document.getElementById('cloud-token-input');
+
+      if (modeEl) modeEl.value = cloudConfig.mode || 'google_drive';
+      if (urlEl) urlEl.value = cloudConfig.urlOrClientId || '';
+      if (fnEl) fnEl.value = cloudConfig.driveFileName || DEFAULT_DRIVE_FILE_NAME;
+      if (fidEl) fidEl.value = cloudConfig.driveFileId || '';
+      if (minsEl) minsEl.value = getConfiguredSessionMinutes();
+      if (tokEl) tokEl.value = cloudConfig.token || '';
+      updateDocFilenameHint();
+    }
+
+    function updateDocFilenameHint() {
+      const fnEl = document.getElementById('drive-filename-input');
+      const hint = document.getElementById('doc-drive-filename');
+      if (hint) {
+        hint.textContent = (fnEl && fnEl.value.trim()) || cloudConfig.driveFileName || DEFAULT_DRIVE_FILE_NAME;
+      }
+    }
+
+    function getConfiguredSessionMinutes() {
+      const parsed = Number(cloudConfig.sessionMinutes);
+      if (!Number.isFinite(parsed) || parsed <= 0)
+        return DEFAULT_DRIVE_SESSION_MINUTES;
+      return Math.min(Math.max(parsed, 1), 120);
+    }
+
+    function saveDriveSession(accessToken, expiresInSec) {
+      const now = Date.now();
+      const configuredMs = getConfiguredSessionMinutes() * 60 * 1000;
+      const googleExpiryMs = now + ((Number(expiresInSec) || 3500) - 60) * 1000;
+      const effectiveExpiry = Math.min(googleExpiryMs, now + configuredMs);
+
+      driveAccessToken = accessToken;
+      driveTokenExpiry = effectiveExpiry;
+
+      try {
+        localStorage.setItem(
+          STORAGE_DRIVE_SESSION_KEY,
+          JSON.stringify({
+            accessToken,
+            expiry: effectiveExpiry,
+            clientId: cloudConfig.urlOrClientId || '',
+          }),
+        );
+      } catch (e) {}
+    }
+
+    function restoreDriveSession() {
+      try {
+        const raw = localStorage.getItem(STORAGE_DRIVE_SESSION_KEY);
+        if (!raw) return false;
+        const session = JSON.parse(raw);
+        if (!session || !session.accessToken || !session.expiry) return false;
+        if (
+          session.clientId &&
+          cloudConfig.urlOrClientId &&
+          session.clientId !== cloudConfig.urlOrClientId
+        ) {
+          clearDriveSession();
+          return false;
+        }
+        if (Date.now() < Number(session.expiry)) {
+          driveAccessToken = session.accessToken;
+          driveTokenExpiry = Number(session.expiry);
+          return true;
+        }
+        clearDriveSession();
+      } catch (e) {}
+      return false;
+    }
+
+    function clearDriveSession() {
+      driveAccessToken = null;
+      driveTokenExpiry = 0;
+      try {
+        localStorage.removeItem(STORAGE_DRIVE_SESSION_KEY);
+      } catch (e) {}
+    }
+
+    function handleHeaderSyncClick() {
+      if (!cloudConfig.urlOrClientId) {
+        switchTab('backup');
+        showToast('Vul eerst je Google OAuth Client ID in bij JSON & Drive.');
+        return;
+      }
+      if (
+        cloudConfig.mode === 'google_drive' &&
+        (!driveAccessToken || Date.now() >= driveTokenExpiry)
+      ) {
+        requestGoogleDriveTokenAndSync(true);
+        return;
+      }
+      syncFromCloud(true);
+    }
+
+    function saveAndConnectCloud() {
+      const minsEl = document.getElementById('drive-session-minutes-input');
+      const clientEl = document.getElementById('cloud-url-input');
+      const modeEl = document.getElementById('cloud-mode-input');
+      const tokenEl = document.getElementById('cloud-token-input');
+      const fileNameEl = document.getElementById('drive-filename-input');
+      const fileIdEl = document.getElementById('drive-fileid-input');
+
+      const rawMins = minsEl ? Number(minsEl.value) : cloudConfig.sessionMinutes;
+      const sessionMinutes =
+        Number.isFinite(rawMins) && rawMins > 0
+          ? Math.min(Math.max(rawMins, 1), 120)
+          : DEFAULT_DRIVE_SESSION_MINUTES;
+
+      const newClientId = clientEl
+        ? clientEl.value.trim().replace(/\/+$/, '')
+        : cloudConfig.urlOrClientId;
+
+      if (cloudConfig.urlOrClientId && newClientId !== cloudConfig.urlOrClientId) {
+        clearDriveSession();
+      }
+
+      cloudConfig = {
+        mode: modeEl ? modeEl.value : 'google_drive',
+        urlOrClientId: newClientId,
+        token: tokenEl ? tokenEl.value.trim() : '',
+        driveFileName:
+          (fileNameEl && fileNameEl.value.trim()) || DEFAULT_DRIVE_FILE_NAME,
+        driveFileId: fileIdEl ? fileIdEl.value.trim() : '',
+        sessionMinutes,
+      };
+
+      localStorage.setItem(STORAGE_CLOUD_CFG_KEY, JSON.stringify(cloudConfig));
+      updateDocFilenameHint();
+
+      if (!cloudConfig.urlOrClientId) {
+        clearDriveSession();
+        setSyncVisual('offline', 'Cloud losgekoppeld (enkel lokaal)');
+        showToast('Cloud losgekoppeld. Gegevens blijven lokaal bewaard.');
+        return;
+      }
+
+      if (cloudConfig.mode === 'google_drive') {
+        if (restoreDriveSession()) {
+          syncFromCloud(true);
+        } else {
+          requestGoogleDriveTokenAndSync(true);
+        }
+      } else {
+        syncFromCloud(true);
+      }
+    }
+
+    function requestGoogleDriveTokenAndSync(showFeedback = true) {
+      if (
+        !window.google ||
+        !window.google.accounts ||
+        !window.google.accounts.oauth2
+      ) {
+        showToast(
+          'Google login-script nog niet geladen. Open via HTTP(S) met internetverbinding.',
+        );
+        return;
+      }
+      setSyncVisual('syncing', 'Google Drive aanmelden...');
+      const tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: cloudConfig.urlOrClientId,
+        scope: DRIVE_SCOPE,
+        callback: async (resp) => {
+          if (resp && resp.access_token) {
+            saveDriveSession(resp.access_token, resp.expires_in);
+            await syncFromCloud(showFeedback);
+          } else {
+            clearDriveSession();
+            setSyncVisual('error', 'Google aanmelding mislukt');
+            if (showFeedback) showToast('Geen toegangstoken ontvangen van Google.');
+          }
+        },
+      });
+      tokenClient.requestAccessToken({ prompt: '' });
+    }
+
+    async function ensureDriveToken() {
+      if (driveAccessToken && Date.now() < driveTokenExpiry)
+        return driveAccessToken;
+      if (restoreDriveSession()) return driveAccessToken;
+      return new Promise((resolve, reject) => {
+        if (
+          !window.google ||
+          !window.google.accounts ||
+          !window.google.accounts.oauth2
+        ) {
+          reject(new Error('Google Identity Services niet beschikbaar'));
+          return;
+        }
+        const tc = window.google.accounts.oauth2.initTokenClient({
+          client_id: cloudConfig.urlOrClientId,
+          scope: DRIVE_SCOPE,
+          callback: (resp) => {
+            if (resp && resp.access_token) {
+              saveDriveSession(resp.access_token, resp.expires_in);
+              resolve(driveAccessToken);
+            } else {
+              clearDriveSession();
+              reject(new Error('Google login geannuleerd of geweigerd'));
+            }
+          },
+        });
+        tc.requestAccessToken({ prompt: '' });
+      });
+    }
+
+    function buildBarcodePayload() {
+      return {
+        version: 1,
+        app: 'bpost-quickscan',
+        exportedAt: new Date().toISOString(),
+        items,
+        activeRouteId,
+        shiftChecklist,
+      };
+    }
+
+    function extractItemsFromDrivePayload(payload) {
+      if (!payload) return null;
+      if (Array.isArray(payload.items)) return payload.items;
+      if (Array.isArray(payload.entries)) return payload.entries;
+      if (Array.isArray(payload)) return payload;
+      return null;
+    }
+
+    async function findOrCreateDriveFile(token) {
+      if (cloudConfig.driveFileId) return cloudConfig.driveFileId;
+
+      const fileName = cloudConfig.driveFileName || DEFAULT_DRIVE_FILE_NAME;
+      const escapedName = fileName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const q = encodeURIComponent(`name='${escapedName}' and trashed=false`);
+
+      const listRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&spaces=drive`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+      if (!listRes.ok) {
+        throw new Error(`Drive zoeken mislukt (${listRes.status})`);
+      }
+      const listData = await listRes.json();
+
+      if (Array.isArray(listData.files) && listData.files.length > 0) {
+        const foundId = listData.files[0].id;
+        cloudConfig.driveFileId = foundId;
+        const fileIdEl = document.getElementById('drive-fileid-input');
+        if (fileIdEl) fileIdEl.value = foundId;
+        localStorage.setItem(STORAGE_CLOUD_CFG_KEY, JSON.stringify(cloudConfig));
+        return foundId;
+      }
+
+      const metaRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: fileName,
+          mimeType: 'application/json',
+        }),
+      });
+      if (!metaRes.ok) {
+        throw new Error(`Drive bestand aanmaken mislukt (${metaRes.status})`);
+      }
+      const metaData = await metaRes.json();
+      cloudConfig.driveFileId = metaData.id;
+      const fileIdEl = document.getElementById('drive-fileid-input');
+      if (fileIdEl) fileIdEl.value = metaData.id;
+      localStorage.setItem(STORAGE_CLOUD_CFG_KEY, JSON.stringify(cloudConfig));
+
+      await writeDriveFileContent(token, metaData.id, buildBarcodePayload());
+      return metaData.id;
+    }
+
+    async function readDriveFileContent(token, fileId) {
+      const res = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+      if (!res.ok) {
+        throw new Error(`Drive bestand lezen mislukt (${res.status})`);
+      }
+      const rawText = await res.text();
+      const cleanText = rawText.replace(/^\uFEFF/, '').trim();
+      if (!cleanText) {
+        return buildBarcodePayload();
+      }
+      return JSON.parse(cleanText);
+    }
+
+    async function writeDriveFileContent(token, fileId, payloadObj) {
+      const res = await fetch(
+        `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media`,
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payloadObj, null, 2),
+        },
+      );
+      if (!res.ok) {
+        throw new Error(`Drive bestand opslaan mislukt (${res.status})`);
+      }
+    }
+
+    async function syncFromCloud(showFeedback = false) {
+      if (!cloudConfig.urlOrClientId) {
+        switchTab('backup');
+        return;
+      }
+      if (isSyncing) return;
+      isSyncing = true;
+      setSyncVisual('syncing', 'Synchroniseren...');
+
+      try {
+        if (cloudConfig.mode === 'google_drive') {
+          const token = await ensureDriveToken();
+          const fileId = await findOrCreateDriveFile(token);
+          const payload = await readDriveFileContent(token, fileId);
+          const importedItems = extractItemsFromDrivePayload(payload);
+
+          if (importedItems && importedItems.length > 0) {
+            items = normalizeImportedItems(importedItems);
+          }
+          if (payload && typeof payload.activeRouteId !== 'undefined') {
+            activeRouteId = payload.activeRouteId;
+          }
+          if (payload && Array.isArray(payload.shiftChecklist) && payload.shiftChecklist.length > 0) {
+            shiftChecklist = payload.shiftChecklist;
+          }
+
+          persistLocal();
+          renderAll();
+        } else if (cloudConfig.mode === 'apps_script') {
+          const sep = cloudConfig.urlOrClientId.includes('?') ? '&' : '?';
+          const reqUrl = `${cloudConfig.urlOrClientId}${sep}pin=${encodeURIComponent(cloudConfig.token || '')}&t=${Date.now()}`;
+          const res = await fetch(reqUrl);
+          const data = await res.json();
+          const importedItems = extractItemsFromDrivePayload(data);
+          if (importedItems) {
+            items = normalizeImportedItems(importedItems);
+          }
+          persistLocal();
+          renderAll();
+        } else {
+          const headers = { 'Content-Type': 'application/json' };
+          if (cloudConfig.token) headers['Authorization'] = `Bearer ${cloudConfig.token}`;
+          const res = await fetch(`${cloudConfig.urlOrClientId}/items`, { headers });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const importedItems = extractItemsFromDrivePayload(data);
+          if (importedItems) {
+            items = normalizeImportedItems(importedItems);
+          }
+          persistLocal();
+          renderAll();
+        }
+
+        const timeStr = new Date().toLocaleTimeString('nl-BE', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        });
+        setSyncVisual('ok', `Online gesynchroniseerd (${timeStr})`);
+        if (showFeedback) {
+          showToast(`Synchronisatie voltooid: ${items.length} codes geladen.`);
+        }
+      } catch (err) {
+        console.error(err);
+        setSyncVisual('error', 'Sync fout');
+        if (showFeedback) {
+          showToast(`Synchronisatiefout: ${err.message}`);
+        }
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    async function pushAllToCloud(showFeedback = false) {
+      if (!cloudConfig.urlOrClientId) {
+        if (showFeedback) {
+          showToast('Stel eerst Google Drive in onder het tabblad JSON & Drive.');
+        }
+        return;
+      }
+      setSyncVisual('syncing', 'Naar cloud schrijven...');
+      try {
+        if (cloudConfig.mode === 'google_drive') {
+          const token = await ensureDriveToken();
+          const fileId = await findOrCreateDriveFile(token);
+          await writeDriveFileContent(token, fileId, buildBarcodePayload());
+        } else if (cloudConfig.mode === 'apps_script') {
+          await fetch(cloudConfig.urlOrClientId, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              pin: cloudConfig.token || '',
+              action: 'sync_all',
+              payload: buildBarcodePayload(),
+            }),
+          });
+        } else {
+          const headers = { 'Content-Type': 'application/json' };
+          if (cloudConfig.token) headers['Authorization'] = `Bearer ${cloudConfig.token}`;
+          const res = await fetch(`${cloudConfig.urlOrClientId}/items/sync`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(buildBarcodePayload()),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        }
+
+        const timeStr = new Date().toLocaleTimeString('nl-BE', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        });
+        setSyncVisual('ok', `Online opgeslagen (${timeStr})`);
+        if (showFeedback) {
+          showToast('Alle barcodes zijn online opgeslagen op Google Drive.');
+        }
+      } catch (err) {
+        console.error(err);
+        setSyncVisual('error', 'Schrijven naar cloud mislukt');
+        if (showFeedback) {
+          showToast(`Opslaan in cloud mislukt: ${err.message}`);
+        }
+      }
+    }
+
+    // --- NAVIGATION & SORTING ---
+    function switchTab(tabName) {
+      const tabs = ['scan', 'add', 'backup'];
+      tabs.forEach((t) => {
+        const sec = document.getElementById(`tab-${t}`);
+        const btn = document.getElementById(`nav-btn-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== tabName);
+        if (btn) {
+          if (t === tabName) {
+            btn.className = 'py-2 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-extrabold text-xs flex flex-col items-center justify-center gap-0.5 transition shadow';
+          } else if (t === 'add') {
+            btn.className = 'py-2 px-3 rounded-xl text-sky-200/90 hover:bg-sky-500/15 border border-transparent hover:border-sky-500/30 font-bold text-xs flex flex-col items-center justify-center gap-0.5 transition';
+          } else if (t === 'backup') {
+            btn.className = 'py-2 px-3 rounded-xl text-emerald-200/90 hover:bg-emerald-500/15 border border-transparent hover:border-emerald-500/30 font-bold text-xs flex flex-col items-center justify-center gap-0.5 transition';
+          } else {
+            btn.className = 'py-2 px-3 rounded-xl text-amber-200/90 hover:bg-amber-500/15 border border-transparent hover:border-amber-500/30 font-bold text-xs flex flex-col items-center justify-center gap-0.5 transition';
+          }
+        }
+      });
+      if (tabName !== 'add') {
+        stopLiveCamera();
+      } else {
+        updateLivePreview();
+      }
+      if (tabName === 'backup') {
+        populateCloudInputsFromConfig();
+        refreshRawJsonEditor();
+      }
+    }
+
+    function toggleSortMode() {
+      sortByUsage = !sortByUsage;
+      const btn = document.getElementById('sort-mode-btn');
+      if (btn) {
+        btn.textContent = sortByUsage ? 'Sorteer: Meest gebruikt' : 'Sorteer: Opgeslagen';
+      }
+      persistLocal();
+      renderAll();
+    }
+
+    function getSortedItems(list) {
+      const copy = [...list];
+      if (!sortByUsage) return copy;
+      return copy.sort((a, b) => {
+        const countDiff = (Number(b.useCount) || 0) - (Number(a.useCount) || 0);
+        if (countDiff !== 0) return countDiff;
+        return String(b.lastUsedAt || '').localeCompare(String(a.lastUsedAt || ''));
+      });
+    }
+
+    function getRouteItems() {
+      return getSortedItems(items.filter((i) => i.category === 'route'));
+    }
+
+    // --- COLOR ACCENTS PER CATEGORY ---
+    function categoryStyles(cat) {
+      const map = {
+        auth: {
+          label: 'Login',
+          badge: 'bg-rose-500/15 text-rose-300 border border-rose-500/30',
+          favCard: 'bg-gradient-to-br from-rose-950/60 via-slate-900 to-slate-900 border-rose-400/40 hover:border-rose-300/60',
+          rowBorder: 'border-rose-500/20 hover:border-rose-400/40',
+          fmt: 'text-rose-300',
+        },
+        route: {
+          label: 'Ronde',
+          badge: 'bg-amber-400/15 text-amber-300 border border-amber-400/35',
+          favCard: 'bg-gradient-to-br from-amber-950/55 via-slate-900 to-slate-900 border-amber-400/40 hover:border-amber-300/70',
+          rowBorder: 'border-amber-500/20 hover:border-amber-400/45',
+          fmt: 'text-amber-300',
+        },
+        printer: {
+          label: 'Printer',
+          badge: 'bg-sky-500/15 text-sky-300 border border-sky-500/35',
+          favCard: 'bg-gradient-to-br from-sky-950/60 via-slate-900 to-slate-900 border-sky-400/40 hover:border-sky-300/70',
+          rowBorder: 'border-sky-500/20 hover:border-sky-400/45',
+          fmt: 'text-sky-300',
+        },
+        van: {
+          label: 'Wagen',
+          badge: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35',
+          favCard: 'bg-gradient-to-br from-emerald-950/60 via-slate-900 to-slate-900 border-emerald-400/40 hover:border-emerald-300/70',
+          rowBorder: 'border-emerald-500/20 hover:border-emerald-400/45',
+          fmt: 'text-emerald-300',
+        },
+        other: {
+          label: 'Overig',
+          badge: 'bg-violet-500/15 text-violet-300 border border-violet-500/35',
+          favCard: 'bg-gradient-to-br from-violet-950/60 via-slate-900 to-slate-900 border-violet-400/40 hover:border-violet-300/70',
+          rowBorder: 'border-violet-500/20 hover:border-violet-400/45',
+          fmt: 'text-violet-300',
+        },
+      };
+      return map[cat] || map.other;
+    }
+
+    function categoryLabel(cat) {
+      return categoryStyles(cat).label;
+    }
+
+    // --- RENDERING ---
+    function renderAll() {
+      updateBadges();
+      renderQuickRepeatBar();
+      renderShiftChecklist();
+      if (workflowEditorOpen) { populateNewStepItemSelect(); renderWorkflowEditor(); }
+      renderFavoritesGrid();
+      renderRouteDropdown();
+      renderItemsList();
+      refreshRawJsonEditor();
+    }
+
+    function renderQuickRepeatBar() {
+      const activeRoute = items.find((i) => i.id === activeRouteId) || getRouteItems()[0] || null;
+      const routeLabelEl = document.getElementById('active-route-label');
+      if (routeLabelEl) {
+        routeLabelEl.textContent = activeRoute
+          ? `${activeRoute.name} (${activeRoute.value})`
+          : 'Geen ronde opgeslagen';
+      }
+
+      const lastItem = items.find((i) => i.id === lastScannedId) || null;
+      const lastLabelEl = document.getElementById('last-scanned-label');
+      if (lastLabelEl) {
+        lastLabelEl.textContent = lastItem ? `${lastItem.name} (${lastItem.value})` : 'Nog niets geopend';
+      }
+    }
+
+    function renderShiftChecklist() {
+      const container = document.getElementById('shift-checklist-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      shiftChecklist.forEach((step, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => openChecklistStep(idx);
+        btn.className =
+          'shrink-0 px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ' +
+          (step.done
+            ? 'bg-emerald-950/80 border-emerald-400/60 text-emerald-200 shadow-sm'
+            : 'bg-slate-800/95 hover:bg-slate-800 border-sky-500/25 hover:border-amber-400/40 text-slate-200');
+        btn.innerHTML = `<span class="${step.done ? 'text-emerald-400 font-black' : 'text-amber-300'}">${step.done ? '✓' : '○'}</span><span>${escapeHtml(step.label)}</span>`;
+        container.appendChild(btn);
+      });
+    }
+
+    function resetShiftChecklist() {
+      shiftChecklist = shiftChecklist.map((s) => ({ ...s, done: false }));
+      persistLocal();
+      renderShiftChecklist();
+      if (workflowEditorOpen) { populateNewStepItemSelect(); renderWorkflowEditor(); }
+      showToast('Ochtend checklist gereset.');
+    }
+
+    let workflowEditorOpen = false;
+
+    function toggleWorkflowEditor() {
+      workflowEditorOpen = !workflowEditorOpen;
+      const panel = document.getElementById('workflow-editor-panel');
+      const btn = document.getElementById('toggle-workflow-editor-btn');
+      if (panel) panel.classList.toggle('hidden', !workflowEditorOpen);
+      if (btn) {
+        btn.textContent = workflowEditorOpen ? '✓ Klaar met bewerken' : '✎ Bewerk workflow';
+      }
+      if (workflowEditorOpen) {
+        populateNewStepItemSelect();
+        renderWorkflowEditor();
+      }
+    }
+
+    function populateNewStepItemSelect() {
+      const sel = document.getElementById('new-step-item-id');
+      if (!sel) return;
+      sel.innerHTML = '';
+      items.forEach((it) => {
+        const opt = document.createElement('option');
+        opt.value = it.id;
+        opt.textContent = `${it.name} (${it.value})`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function onNewStepMatcherChange() {
+      const matcherSel = document.getElementById('new-step-matcher');
+      const itemSel = document.getElementById('new-step-item-id');
+      if (!matcherSel || !itemSel) return;
+      const isSpecific = matcherSel.value === 'item';
+      itemSel.classList.toggle('hidden', !isSpecific);
+      if (isSpecific) populateNewStepItemSelect();
+    }
+
+    function matcherLabel(matcher) {
+      const map = {
+        auth: 'Login / Stamnummer / Wachtwoord',
+        route: 'Ronde (Actieve / Eerste ronde)',
+        printer: 'Printer',
+        van: 'Wagen / Bestelbus',
+        other: 'Overig',
+        item: 'Specifieke code',
+      };
+      return map[matcher] || 'Categorie';
+    }
+
+    function renderWorkflowEditor() {
+      const container = document.getElementById('workflow-steps-editor');
+      if (!container) return;
+      container.innerHTML = '';
+
+      if (!shiftChecklist || shiftChecklist.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-400">Geen stappen in de workflow. Voeg hieronder een stap toe.</p>';
+        return;
+      }
+
+      shiftChecklist.forEach((step, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex flex-wrap sm:flex-nowrap items-center gap-2 p-2 rounded-xl bg-slate-950/90 border border-slate-800';
+
+        const itemOptions = items
+          .map(
+            (it) =>
+              `<option value="${escapeHtml(it.id)}" ${step.itemId === it.id ? 'selected' : ''}>${escapeHtml(it.name)} (${escapeHtml(it.value)})</option>`,
+          )
+          .join('');
+
+        row.innerHTML = `
+          <span class="text-[11px] font-mono font-bold text-slate-400 w-5 text-center shrink-0">${idx + 1}.</span>
+          <input
+            type="text"
+            value="${escapeHtml(step.label)}"
+            onchange="updateWorkflowStepLabel(${idx}, this.value)"
+            class="flex-1 min-w-[130px] bg-slate-900 border border-slate-700 focus:border-violet-400 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white outline-none"
+          />
+          <select
+            onchange="updateWorkflowStepMatcher(${idx}, this.value)"
+            class="bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-lg px-2 py-1.5 text-xs font-semibold text-sky-200 outline-none"
+          >
+            <option value="auth" ${step.matcher === 'auth' && !step.itemId ? 'selected' : ''}>Login</option>
+            <option value="route" ${step.matcher === 'route' && !step.itemId ? 'selected' : ''}>Ronde</option>
+            <option value="printer" ${step.matcher === 'printer' && !step.itemId ? 'selected' : ''}>Printer</option>
+            <option value="van" ${step.matcher === 'van' && !step.itemId ? 'selected' : ''}>Wagen</option>
+            <option value="other" ${step.matcher === 'other' && !step.itemId ? 'selected' : ''}>Overig</option>
+            <option value="item" ${step.itemId ? 'selected' : ''}>Specifieke code</option>
+          </select>
+          <select
+            onchange="updateWorkflowStepItemId(${idx}, this.value)"
+            class="${step.itemId ? '' : 'hidden '}max-w-[160px] bg-slate-900 border border-amber-400/50 rounded-lg px-2 py-1.5 text-xs font-semibold text-amber-200 outline-none"
+          >
+            ${itemOptions}
+          </select>
+          <div class="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onclick="moveWorkflowStep(${idx}, -1)"
+              ${idx === 0 ? 'disabled' : ''}
+              class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs font-bold text-slate-200"
+              title="Omhoog"
+            >↑</button>
+            <button
+              type="button"
+              onclick="moveWorkflowStep(${idx}, 1)"
+              ${idx === shiftChecklist.length - 1 ? 'disabled' : ''}
+              class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs font-bold text-slate-200"
+              title="Omlaag"
+            >↓</button>
+            <button
+              type="button"
+              onclick="deleteWorkflowStep(${idx})"
+              class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-950 text-xs font-bold text-rose-300"
+              title="Stap verwijderen"
+            >✕</button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function updateWorkflowStepLabel(idx, val) {
+      if (!shiftChecklist[idx]) return;
+      const trimmed = String(val || '').trim();
+      if (!trimmed) return;
+      shiftChecklist[idx].label = trimmed;
+      persistLocal();
+      renderShiftChecklist();
+      if (workflowEditorOpen) { populateNewStepItemSelect(); renderWorkflowEditor(); }
+    }
+
+    function updateWorkflowStepMatcher(idx, matcherVal) {
+      const step = shiftChecklist[idx];
+      if (!step) return;
+      if (matcherVal === 'item') {
+        step.matcher = 'item';
+        step.itemId = step.itemId || (items[0] ? items[0].id : null);
+      } else {
+        step.matcher = matcherVal;
+        step.itemId = null;
+      }
+      step.indexHint = null;
+      persistLocal();
+      renderWorkflowEditor();
+    }
+
+    function updateWorkflowStepItemId(idx, itemIdVal) {
+      const step = shiftChecklist[idx];
+      if (!step) return;
+      step.matcher = 'item';
+      step.itemId = itemIdVal || null;
+      persistLocal();
+    }
+
+    function moveWorkflowStep(idx, delta) {
+      const targetIdx = idx + delta;
+      if (targetIdx < 0 || targetIdx >= shiftChecklist.length) return;
+      const copy = [...shiftChecklist];
+      const [moved] = copy.splice(idx, 1);
+      copy.splice(targetIdx, 0, moved);
+      shiftChecklist = copy;
+      persistLocal();
+      renderShiftChecklist();
+      if (workflowEditorOpen) { populateNewStepItemSelect(); renderWorkflowEditor(); }
+      renderWorkflowEditor();
+    }
+
+    function deleteWorkflowStep(idx) {
+      if (!shiftChecklist[idx]) return;
+      shiftChecklist.splice(idx, 1);
+      persistLocal();
+      renderShiftChecklist();
+      if (workflowEditorOpen) { populateNewStepItemSelect(); renderWorkflowEditor(); }
+      renderWorkflowEditor();
+      showToast('Workflowstap verwijderd.');
+    }
+
+    function addWorkflowStep() {
+      const labelEl = document.getElementById('new-step-label');
+      const matcherEl = document.getElementById('new-step-matcher');
+      const itemEl = document.getElementById('new-step-item-id');
+
+      const matcher = matcherEl ? matcherEl.value : 'route';
+      const itemId = matcher === 'item' && itemEl ? itemEl.value : null;
+      const linkedItem = itemId ? items.find((i) => i.id === itemId) : null;
+      const defaultLabel = linkedItem
+        ? `${shiftChecklist.length + 1}. ${linkedItem.name}`
+        : `${shiftChecklist.length + 1}. ${matcherLabel(matcher).split(' ')[0]}`;
+      const label = (labelEl && labelEl.value.trim()) || defaultLabel;
+
+      shiftChecklist.push({
+        id: `step_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+        label,
+        matcher,
+        indexHint: null,
+        itemId,
+        done: false,
+      });
+
+      if (labelEl) labelEl.value = '';
+      persistLocal();
+      renderShiftChecklist();
+      if (workflowEditorOpen) { populateNewStepItemSelect(); renderWorkflowEditor(); }
+      renderWorkflowEditor();
+      showToast(`Stap "${label}" toegevoegd.`);
+    }
+
+    function restoreDefaultWorkflow() {
+      shiftChecklist = DEFAULT_CHECKLIST.map((s) => ({ ...s, done: false }));
+      persistLocal();
+      renderShiftChecklist();
+      if (workflowEditorOpen) { populateNewStepItemSelect(); renderWorkflowEditor(); }
+      renderWorkflowEditor();
+      showToast('Standaard workflow hersteld.');
+    }
+
+    function findItemForChecklistStep(step) {
+      if (!step) return null;
+      if (step.itemId) {
+        const direct = items.find((i) => i.id === step.itemId);
+        if (direct) return direct;
+      }
+      if (step.matcher === 'auth') {
+        const authItems = getSortedItems(items.filter((i) => i.category === 'auth'));
+        if (typeof step.indexHint === 'number' && authItems[step.indexHint]) {
+          return authItems[step.indexHint];
+        }
+        return authItems[0] || null;
+      }
+      if (step.matcher === 'route') {
+        return items.find((i) => i.id === activeRouteId) || getRouteItems()[0] || null;
+      }
+      const catItems = getSortedItems(items.filter((i) => i.category === step.matcher));
+      return catItems[0] || null;
+    }
+
+    function openChecklistStep(stepIdx) {
+      const step = shiftChecklist[stepIdx];
+      if (!step) return;
+      const target = findItemForChecklistStep(step);
+      if (!target) {
+        showToast(`Geen code gevonden voor stap "${step.label}".`);
+        return;
+      }
+      currentChecklistStepIdx = stepIdx;
+      isShiftFlowActive = false;
+      openScannerModal(target.id, [target.id], 0, `Checklist: ${step.label}`);
+    }
+
+    function openShiftFlow() {
+      const seq = [];
+      for (const step of shiftChecklist) {
+        const found = findItemForChecklistStep(step);
+        if (found && !seq.includes(found.id)) {
+          seq.push(found.id);
+        }
+      }
+      if (seq.length === 0) {
+        seq.push(...getSortedItems(items).map((i) => i.id));
+      }
+      if (seq.length === 0) {
+        showToast('Geen codes beschikbaar om te starten.');
+        return;
+      }
+      isShiftFlowActive = true;
+      currentChecklistStepIdx = 0;
+      openScannerModal(seq[0], seq, 0, 'Shift Flow · Stap 1');
+    }
+
+    function renderFavoritesGrid() {
+      const grid = document.getElementById('favorites-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      const favs = getSortedItems(items.filter((i) => i.favorite));
+      if (favs.length === 0) {
+        grid.innerHTML = '<p class="col-span-2 sm:col-span-3 text-xs text-slate-400">Nog geen favorieten vastgezet.</p>';
+        return;
+      }
+
+      favs.forEach((item) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.onclick = () => openScannerModal(item.id, favs.map((f) => f.id), favs.findIndex((f) => f.id === item.id));
+        const st = categoryStyles(item.category);
+        const isActiveRoute = item.id === activeRouteId;
+        card.className =
+          'shrink-0 w-36 sm:w-auto p-2.5 sm:p-3 rounded-2xl border text-left flex flex-col justify-between gap-1 active:scale-[0.98] transition shadow-sm ' +
+          st.favCard +
+          (isActiveRoute ? ' ring-2 ring-amber-400/80' : '');
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md ${st.badge}">${escapeHtml(st.label)}</span>
+            <span class="text-[10px] font-mono font-bold ${st.fmt}">${escapeHtml(item.format)}</span>
+          </div>
+          <div class="text-sm font-extrabold text-white truncate">${escapeHtml(item.name)}</div>
+          <div class="text-xs font-mono text-slate-300 truncate">${item.isSecret ? '••••••' : escapeHtml(item.value)}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderRouteDropdown() {
+      const select = document.getElementById('route-dropdown');
+      if (!select) return;
+      const routes = getRouteItems();
+      const prevVal = activeRouteId || select.value;
+
+      select.innerHTML = '<option value="">-- Selecteer een ronde (PAZ / RES / PAK) --</option>';
+      routes.forEach((r) => {
+        const opt = document.createElement('option');
+        opt.value = r.id;
+        opt.textContent = `${r.name} — ${r.value}`;
+        select.appendChild(opt);
+      });
+
+      if (prevVal && routes.some((r) => r.id === prevVal)) {
+        select.value = prevVal;
+      }
+    }
+
+    function onRouteDropdownChange(id) {
+      if (!id) return;
+      activeRouteId = id;
+      persistLocal();
+      renderQuickRepeatBar();
+      renderFavoritesGrid();
+      const routes = getRouteItems();
+      const idx = routes.findIndex((r) => r.id === id);
+      openScannerModal(id, routes.map((r) => r.id), Math.max(idx, 0), 'Ronde Barcode');
+    }
+
+    function openSelectedRouteFromDropdown() {
+      const select = document.getElementById('route-dropdown');
+      if (!select || !select.value) {
+        showToast('Kies eerst een ronde in de keuzelijst.');
+        return;
+      }
+      onRouteDropdownChange(select.value);
+    }
+
+    function openActiveRoute() {
+      const route = items.find((i) => i.id === activeRouteId) || getRouteItems()[0];
+      if (!route) {
+        showToast('Geen ronde gevonden.');
+        return;
+      }
+      activeRouteId = route.id;
+      persistLocal();
+      renderQuickRepeatBar();
+      openScannerModal(route.id);
+    }
+
+    function openLastScanned() {
+      if (!lastScannedId || !items.some((i) => i.id === lastScannedId)) {
+        showToast('Nog geen code geopend tijdens deze sessie.');
+        return;
+      }
+      openScannerModal(lastScannedId);
+    }
+
+    function renderItemsList() {
+      const listEl = document.getElementById('items-list');
+      if (!listEl) return;
+
+      const q = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+      const cat = document.getElementById('category-filter')?.value || 'all';
+
+      const filtered = getSortedItems(items).filter((item) => {
+        if (cat !== 'all' && item.category !== cat) return false;
+        if (!q) return true;
+        return (
+          item.name.toLowerCase().includes(q) ||
+          item.value.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q)
+        );
+      });
+
+      listEl.innerHTML = '';
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<p class="text-xs text-slate-400 py-3 text-center">Geen codes gevonden voor deze filter.</p>';
+        return;
+      }
+
+      filtered.forEach((item) => {
+        const st = categoryStyles(item.category);
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-2 p-3 rounded-2xl bg-slate-950/85 border ${st.rowBorder} transition`;
+
+        const seqJson = JSON.stringify(filtered.map((f) => f.id)).replace(/"/g, '&quot;');
+        const idxPos = filtered.findIndex((f) => f.id === item.id);
+        row.innerHTML = `
+          <button
+            type="button"
+            onclick="selectAndCenterItem(this, '${escapeJs(item.id)}', ${seqJson}, ${idxPos})"
+            class="flex-1 min-w-0 text-left"
+          >
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-extrabold text-white truncate">${escapeHtml(item.name)}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${st.badge} shrink-0">${escapeHtml(st.label)}</span>
+              <span class="text-[10px] font-mono font-bold ${st.fmt} shrink-0">${escapeHtml(item.format)}</span>
+            </div>
+            <div class="text-xs font-mono text-slate-400 truncate mt-0.5">${item.isSecret ? '••••••' : escapeHtml(item.value)}</div>
+          </button>
+
+          <div class="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onclick="openEditCodeModal('${escapeJs(item.id)}')"
+              class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-sky-950 border border-slate-700 hover:border-sky-400/50 text-sky-200 transition"
+              title="Bewerken"
+            >
+              ✎
+            </button>
+            <button
+              type="button"
+              onclick="toggleFavoriteItem('${escapeJs(item.id)}')"
+              class="px-2.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+                item.favorite
+                  ? 'bg-amber-400/20 border-amber-400/50 text-amber-300'
+                  : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-amber-200'
+              }"
+              title="Favoriet"
+            >
+              ★
+            </button>
+            <button
+              type="button"
+              onclick="deleteItemById('${escapeJs(item.id)}')"
+              class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-rose-950 border border-slate-700 hover:border-rose-500/50 text-slate-400 hover:text-rose-300 transition"
+              title="Verwijderen"
+            >
+              🗑
+            </button>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+    }
+
+    function selectAndCenterItem(btnEl, itemId, sequenceIds, startIndex) {
+      if (btnEl && typeof btnEl.scrollIntoView === 'function') {
+        try {
+          btnEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch (e) {}
+      }
+      openScannerModal(itemId, sequenceIds, startIndex);
+    }
+
+    function quickOpenCameraAdd() {
+      switchTab('add');
+      setAddMode('camera');
+    }
+
+    function openEditCodeModal(itemId) {
+      const item = items.find((i) => i.id === itemId);
+      if (!item) return;
+
+      document.getElementById('edit-code-id').value = item.id;
+      document.getElementById('edit-code-name').value = item.name || '';
+      document.getElementById('edit-code-value').value = item.value || '';
+      document.getElementById('edit-code-format').value = normalizeFormat(item.format, item.value);
+      document.getElementById('edit-code-category').value = item.category || 'other';
+      document.getElementById('edit-code-favorite').checked = Boolean(item.favorite);
+      document.getElementById('edit-code-secret').checked = Boolean(item.isSecret);
+
+      const modal = document.getElementById('edit-code-modal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeEditCodeModal() {
+      const modal = document.getElementById('edit-code-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    async function saveEditedCodeItem() {
+      const id = document.getElementById('edit-code-id')?.value;
+      const item = items.find((i) => i.id === id);
+      if (!item) return;
+
+      const nameVal = (document.getElementById('edit-code-name')?.value || '').trim();
+      const codeVal = (document.getElementById('edit-code-value')?.value || '').trim();
+      const fmtVal = normalizeFormat(document.getElementById('edit-code-format')?.value || 'CODE128', codeVal);
+      const catVal = document.getElementById('edit-code-category')?.value || 'other';
+      const favVal = Boolean(document.getElementById('edit-code-favorite')?.checked);
+      const secretVal = Boolean(document.getElementById('edit-code-secret')?.checked);
+
+      if (!codeVal && !item.imageData) {
+        showToast('Barcode-inhoud mag niet leeg zijn.');
+        return;
+      }
+
+      item.name = nameVal || codeVal || 'Code';
+      item.value = codeVal || item.value;
+      item.format = fmtVal;
+      item.category = catVal;
+      item.favorite = favVal;
+      item.isSecret = secretVal;
+
+      if (item.category === 'route' && !activeRouteId) {
+        activeRouteId = item.id;
+      }
+
+      closeEditCodeModal();
+      renderAll();
+      showToast(`"${item.name}" bijgewerkt.`);
+      await persistBarcodeChange();
+    }
+
+    async function toggleFavoriteItem(id) {
+      const target = items.find((i) => i.id === id);
+      if (!target) return;
+      target.favorite = !target.favorite;
+      renderAll();
+      await persistBarcodeChange();
+    }
+
+    async function deleteItemById(id) {
+      const target = items.find((i) => i.id === id);
+      if (!target) return;
+      items = items.filter((i) => i.id !== id);
+      if (activeRouteId === id) activeRouteId = null;
+      if (lastScannedId === id) lastScannedId = null;
+      renderAll();
+      showToast(`"${target.name}" verwijderd.`);
+      await persistBarcodeChange();
+    }
+
+    // --- BARCODE & QR RENDERING ---
+    function renderCodeIntoStage(targetContainer, itemOrSpec) {
+      if (!targetContainer) return;
+      targetContainer.innerHTML = '';
+
+      const val = String(itemOrSpec.value || '').trim();
+      const fmt = normalizeFormat(itemOrSpec.format, val);
+
+      if (!val) {
+        targetContainer.innerHTML = '<p class="text-xs text-slate-500">Geen waarde ingevuld</p>';
+        return;
+      }
+
+      if (fmt === 'QR') {
+        const qrDiv = document.createElement('div');
+        qrDiv.className = 'p-2 bg-white inline-block';
+        targetContainer.appendChild(qrDiv);
+        try {
+          new QRCode(qrDiv, {
+            text: val,
+            width: 220,
+            height: 220,
+            colorDark: '#000000',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M,
+          });
+        } catch (err) {
+          targetContainer.innerHTML = `<p class="text-xs text-rose-600 font-bold">QR fout: ${escapeHtml(err.message)}</p>`;
+        }
+        return;
+      }
+
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('id', `svg_${Math.random().toString(36).slice(2, 9)}`);
+      targetContainer.appendChild(svg);
+
+      try {
+        JsBarcode(svg, val, {
+          format: 'CODE128',
+          lineColor: '#000000',
+          background: '#FFFFFF',
+          width: 2.5,
+          height: 110,
+          displayValue: false,
+          margin: 12,
+        });
+      } catch (err) {
+        if (itemOrSpec.imageData) {
+          const img = document.createElement('img');
+          img.src = itemOrSpec.imageData;
+          img.alt = itemOrSpec.name || 'Barcode';
+          img.className = 'max-h-48 rounded-lg';
+          targetContainer.appendChild(img);
+        } else {
+          targetContainer.innerHTML = `<p class="text-xs text-rose-600 font-bold">CODE128 fout: ${escapeHtml(err.message)}</p>`;
+        }
+      }
+    }
+
+    // --- SCANNER MODAL ---
+    function openScannerModal(itemId, sequenceIds = null, startIndex = 0, customBadge = null) {
+      const item = items.find((i) => i.id === itemId);
+      if (!item) return;
+
+      item.useCount = (Number(item.useCount) || 0) + 1;
+      item.lastUsedAt = new Date().toISOString();
+      lastScannedId = item.id;
+      if (item.category === 'route') {
+        activeRouteId = item.id;
+      }
+
+      if (Array.isArray(sequenceIds) && sequenceIds.length > 0) {
+        modalSequence = sequenceIds;
+        modalPosition = Math.min(Math.max(startIndex, 0), sequenceIds.length - 1);
+      } else {
+        const allIds = getSortedItems(items).map((i) => i.id);
+        modalSequence = allIds;
+        modalPosition = Math.max(allIds.indexOf(item.id), 0);
+      }
+
+      modalSecretRevealed = !item.isSecret;
+      persistLocal();
+      renderQuickRepeatBar();
+      renderFavoritesGrid();
+      renderRouteDropdown();
+
+      const modal = document.getElementById('scanner-modal');
+      const titleEl = document.getElementById('modal-item-title');
+      const badgeEl = document.getElementById('modal-flow-badge');
+      const metaEl = document.getElementById('modal-item-meta');
+      const revealBtn = document.getElementById('modal-reveal-btn');
+      const stageEl = document.getElementById('modal-barcode-container');
+
+      if (titleEl) titleEl.textContent = item.name;
+      if (badgeEl) {
+        badgeEl.textContent =
+          customBadge ||
+          (isShiftFlowActive
+            ? `Shift Flow · ${modalPosition + 1} / ${modalSequence.length}`
+            : `${categoryLabel(item.category)} · ${item.format}`);
+      }
+      if (metaEl) {
+        metaEl.textContent = `${item.format} · ${categoryLabel(item.category)} · Gebruikt: ${item.useCount}x`;
+      }
+      if (revealBtn) {
+        revealBtn.classList.toggle('hidden', !item.isSecret);
+      }
+
+      renderCodeIntoStage(stageEl, item);
+      updateModalValueDisplay(item);
+
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function updateModalValueDisplay(item) {
+      const valEl = document.getElementById('modal-code-value');
+      if (!valEl || !item) return;
+      if (item.isSecret && !modalSecretRevealed) {
+        valEl.textContent = '••••••••';
+      } else {
+        valEl.textContent = item.value;
+      }
+    }
+
+    function toggleModalSecretReveal() {
+      const currentId = modalSequence[modalPosition];
+      const item = items.find((i) => i.id === currentId);
+      if (!item) return;
+      modalSecretRevealed = !modalSecretRevealed;
+      updateModalValueDisplay(item);
+    }
+
+    function copyModalValue() {
+      const currentId = modalSequence[modalPosition];
+      const item = items.find((i) => i.id === currentId);
+      if (!item) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(item.value).then(
+          () => showToast('Waarde gekopieerd naar klembord.'),
+          () => showToast(`Waarde: ${item.value}`),
+        );
+      } else {
+        showToast(`Waarde: ${item.value}`);
+      }
+    }
+
+    function stepScannerModal(delta) {
+      if (!modalSequence || modalSequence.length === 0) return;
+      modalPosition = (modalPosition + delta + modalSequence.length) % modalSequence.length;
+      const nextId = modalSequence[modalPosition];
+      const badgeText = isShiftFlowActive
+        ? `Shift Flow · ${modalPosition + 1} / ${modalSequence.length}`
+        : null;
+      openScannerModal(nextId, modalSequence, modalPosition, badgeText);
+    }
+
+    function checkOffCurrentStepAndNext() {
+      if (typeof currentChecklistStepIdx === 'number' && shiftChecklist[currentChecklistStepIdx]) {
+        shiftChecklist[currentChecklistStepIdx].done = true;
+        persistLocal();
+        renderShiftChecklist();
+      if (workflowEditorOpen) { populateNewStepItemSelect(); renderWorkflowEditor(); }
+      }
+      if (isShiftFlowActive && modalPosition >= modalSequence.length - 1) {
+        closeScannerModal();
+        showToast('Shift Flow voltooid!');
+        return;
+      }
+      stepScannerModal(1);
+    }
+
+    function closeScannerModal() {
+      const modal = document.getElementById('scanner-modal');
+      if (modal) modal.classList.add('hidden');
+      isShiftFlowActive = false;
+      currentChecklistStepIdx = null;
+    }
+
+    // Swipe & Keyboard shortcuts for modal
+    (function setupModalGestures() {
+      let touchStartX = 0;
+      document.addEventListener('touchstart', (e) => {
+        const modal = document.getElementById('scanner-modal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (e.touches && e.touches.length === 1) {
+          touchStartX = e.touches[0].clientX;
+        }
+      }, { passive: true });
+
+      document.addEventListener('touchend', (e) => {
+        const modal = document.getElementById('scanner-modal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (e.changedTouches && e.changedTouches.length === 1) {
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          if (Math.abs(dx) > 60) {
+            stepScannerModal(dx < 0 ? 1 : -1);
+          }
+        }
+      }, { passive: true });
+
+      document.addEventListener('keydown', (e) => {
+        const modal = document.getElementById('scanner-modal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') closeScannerModal();
+        if (e.key === 'ArrowRight') stepScannerModal(1);
+        if (e.key === 'ArrowLeft') stepScannerModal(-1);
+      });
+    })();
+
+    // --- ADD CODE (TEXT, LIVE CAMERA, IMAGE) ---
+    function setAddMode(mode) {
+      const camPanel = document.getElementById('camera-panel');
+      const imgPanel = document.getElementById('image-panel');
+      const btnText = document.getElementById('add-mode-text-btn');
+      const btnCam = document.getElementById('add-mode-camera-btn');
+      const btnImg = document.getElementById('add-mode-image-btn');
+
+      const activeCls = 'py-2 px-3 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs transition shadow';
+      const camIdleCls = 'py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold text-xs transition';
+      const imgIdleCls = 'py-2 px-3 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/35 text-violet-200 font-bold text-xs transition';
+      const txtIdleCls = 'py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 font-bold text-xs transition';
+
+      if (btnText) btnText.className = mode === 'text' ? activeCls : txtIdleCls;
+      if (btnCam) btnCam.className = mode === 'camera' ? activeCls : camIdleCls;
+      if (btnImg) btnImg.className = mode === 'image' ? activeCls : imgIdleCls;
+
+      if (camPanel) camPanel.classList.toggle('hidden', mode !== 'camera');
+      if (imgPanel) imgPanel.classList.toggle('hidden', mode !== 'image');
+
+      if (mode === 'camera') {
+        startLiveCamera();
+      } else {
+        stopLiveCamera();
+      }
+    }
+
+    async function startLiveCamera() {
+      const statusEl = document.getElementById('camera-status-text');
+      if (typeof Html5Qrcode === 'undefined') {
+        if (statusEl) statusEl.textContent = 'Camerascanner-bibliotheek niet geladen.';
+        return;
+      }
+      if (html5QrScanner) {
+        try {
+          await html5QrScanner.stop();
+        } catch (e) {}
+      }
+      try {
+        html5QrScanner = new Html5Qrcode('qr-reader');
+        if (statusEl) statusEl.textContent = 'Camera wordt gestart...';
+        await html5QrScanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 250, height: 150 } },
+          (decodedText, decodedResult) => {
+            const valInput = document.getElementById('new-code-value');
+            const nameInput = document.getElementById('new-code-name');
+            const fmtSelect = document.getElementById('new-code-format');
+            if (valInput) valInput.value = decodedText;
+            if (nameInput && !nameInput.value.trim()) nameInput.value = decodedText;
+            if (fmtSelect && decodedResult && decodedResult.result && decodedResult.result.format) {
+              const fmtName = String(decodedResult.result.format.formatName || '').toUpperCase();
+              fmtSelect.value = fmtName.includes('QR') ? 'QR' : 'CODE128';
+            }
+            updateLivePreview();
+            showToast(`Gescand: ${decodedText}`);
+            stopLiveCamera();
+          },
+          () => {},
+        );
+        if (statusEl) statusEl.textContent = 'Camera actief — richt op een barcode of QR-code.';
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Camera fout: ${err.message || err}`;
+      }
+    }
+
+    async function stopLiveCamera() {
+      const statusEl = document.getElementById('camera-status-text');
+      if (html5QrScanner) {
+        try {
+          await html5QrScanner.stop();
+          await html5QrScanner.clear();
+        } catch (e) {}
+        html5QrScanner = null;
+      }
+      if (statusEl) statusEl.textContent = 'Camera gestopt.';
+    }
+
+    async function handleImageFileSelected(event) {
+      const file = event.target && event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const wrap = document.getElementById('image-preview-wrap');
+      const imgEl = document.getElementById('image-upload-preview');
+      const statusEl = document.getElementById('image-decode-status');
+
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        capturedImageDataUrl = e.target.result;
+        if (imgEl) imgEl.src = capturedImageDataUrl;
+        if (wrap) wrap.classList.remove('hidden');
+
+        if (typeof Html5Qrcode !== 'undefined') {
+          try {
+            const tempScanner = new Html5Qrcode('qr-reader');
+            const decodedText = await tempScanner.scanFile(file, true);
+            await tempScanner.clear();
+
+            const valInput = document.getElementById('new-code-value');
+            const nameInput = document.getElementById('new-code-name');
+            if (valInput) valInput.value = decodedText;
+            if (nameInput && !nameInput.value.trim()) nameInput.value = decodedText;
+            if (statusEl) {
+              statusEl.textContent = `Barcode herkend: ${decodedText}`;
+            }
+            updateLivePreview();
+            return;
+          } catch (err) {
+            if (statusEl) {
+              statusEl.textContent = 'Kon barcode niet automatisch lezen — vul de tekst handmatig in of bewaar de foto.';
+            }
+          }
+        }
+        updateLivePreview();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateLivePreview() {
+      const val = (document.getElementById('new-code-value')?.value || '').trim();
+      const fmt = document.getElementById('new-code-format')?.value || 'CODE128';
+      const contentEl = document.getElementById('live-preview-content');
+      const capEl = document.getElementById('live-preview-caption');
+
+      if (!contentEl) return;
+      if (!val && capturedImageDataUrl) {
+        contentEl.innerHTML = `<img src="${capturedImageDataUrl}" alt="Voorbeeld" class="max-h-36 rounded" />`;
+        if (capEl) capEl.textContent = 'Afbeelding klaar om op te slaan';
+        return;
+      }
+
+      renderCodeIntoStage(contentEl, { value: val, format: fmt, imageData: capturedImageDataUrl });
+      if (capEl) capEl.textContent = val ? `${fmt} · ${val}` : 'Typ een waarde voor voorbeeld';
+    }
+
+    async function saveNewCodeItem() {
+      const nameInput = document.getElementById('new-code-name');
+      const valInput = document.getElementById('new-code-value');
+      const fmtSelect = document.getElementById('new-code-format');
+      const catSelect = document.getElementById('new-code-category');
+      const favCheck = document.getElementById('new-code-favorite');
+
+      const rawVal = (valInput?.value || '').trim();
+      if (!rawVal && !capturedImageDataUrl) {
+        showToast('Vul minstens een barcode-waarde in.');
+        return;
+      }
+
+      const finalVal = rawVal || 'IMAGE_ONLY';
+      const rawName = (nameInput?.value || '').trim() || finalVal;
+      const chosenCat = catSelect?.value || 'other';
+      const finalCat = chosenCat === 'other' ? normalizeCategory('other', rawName, finalVal) : chosenCat;
+      const finalFmt = normalizeFormat(fmtSelect?.value || 'CODE128', finalVal);
+
+      const newItem = {
+        id: `bpost_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: rawName,
+        value: finalVal,
+        format: finalFmt,
+        category: finalCat,
+        favorite: Boolean(favCheck?.checked),
+        isSecret: finalCat === 'auth' && rawName.toLowerCase().includes('wachtwoord'),
+        useCount: 0,
+        lastUsedAt: null,
+        imageData: capturedImageDataUrl || null,
+      };
+
+      items.unshift(newItem);
+      if (newItem.category === 'route') {
+        activeRouteId = newItem.id;
+      }
+
+      clearAddForm();
+      switchTab('scan');
+      renderAll();
+      showToast(`"${newItem.name}" opgeslagen.`);
+      await persistBarcodeChange();
+    }
+
+    function clearAddForm() {
+      const nameInput = document.getElementById('new-code-name');
+      const valInput = document.getElementById('new-code-value');
+      const fileInput = document.getElementById('barcode-image-input');
+      const wrap = document.getElementById('image-preview-wrap');
+      if (nameInput) nameInput.value = '';
+      if (valInput) valInput.value = '';
+      if (fileInput) fileInput.value = '';
+      if (wrap) wrap.classList.add('hidden');
+      capturedImageDataUrl = null;
+      updateLivePreview();
+    }
+
+    // --- JSON BACKUP & EDITOR ---
+    function refreshRawJsonEditor() {
+      const editor = document.getElementById('raw-json-editor');
+      if (!editor) return;
+      editor.value = JSON.stringify(buildBarcodePayload(), null, 2);
+    }
+
+    function exportJsonFile() {
+      const fileName = (document.getElementById('drive-filename-input')?.value || '').trim() || DEFAULT_DRIVE_FILE_NAME;
+      const blob = new Blob([JSON.stringify(buildBarcodePayload(), null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`JSON geëxporteerd als ${fileName}.`);
+    }
+
+    async function applyParsedJsonData(parsed, strategy = 'merge') {
+      const rawList = extractItemsFromDrivePayload(parsed);
+      if (!rawList) {
+        throw new Error('Verwacht een JSON-object met "items" of een lijst [...] met barcodes.');
+      }
+      const normalized = normalizeImportedItems(rawList);
+      if (strategy === 'replace') {
+        items = normalized;
+      } else {
+        const byKey = new Map();
+        for (const existing of items) {
+          byKey.set(`${existing.id}::${existing.value}`, existing);
+        }
+        for (const incoming of normalized) {
+          byKey.set(`${incoming.id}::${incoming.value}`, incoming);
+        }
+        items = Array.from(byKey.values());
+      }
+
+      if (parsed && typeof parsed.activeRouteId !== 'undefined' && parsed.activeRouteId) {
+        activeRouteId = parsed.activeRouteId;
+      }
+      if (parsed && Array.isArray(parsed.shiftChecklist) && parsed.shiftChecklist.length > 0) {
+        shiftChecklist = parsed.shiftChecklist;
+      }
+
+      renderAll();
+      showToast(`${items.length} barcodes actief (${strategy === 'replace' ? 'vervangen' : 'samengevoegd'}).`);
+      await persistBarcodeChange();
+    }
+
+    async function handleJsonFileImport(event) {
+      const file = event.target && event.target.files && event.target.files[0];
+      if (!file) return;
+      const strategy = document.getElementById('import-strategy-select')?.value || 'merge';
+      try {
+        const text = await file.text();
+        const clean = text.replace(/^\uFEFF/, '').trim();
+        const parsed = JSON.parse(clean);
+        await applyParsedJsonData(parsed, strategy);
+      } catch (err) {
+        showToast(`Ongeldig JSON-bestand: ${err.message}`);
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    async function applyRawJsonEditor() {
+      const editor = document.getElementById('raw-json-editor');
+      const strategy = document.getElementById('import-strategy-select')?.value || 'replace';
+      if (!editor) return;
+      try {
+        const clean = editor.value.replace(/^\uFEFF/, '').trim();
+        const parsed = JSON.parse(clean);
+        await applyParsedJsonData(parsed, strategy);
+      } catch (err) {
+        showToast(`JSON fout: ${err.message}`);
+      }
+    }
+
+    // --- HELPERS ---
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeJs(str) {
+      return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    // --- INIT ---
+    document.addEventListener('DOMContentLoaded', () => {
+      const sortBtn = document.getElementById('sort-mode-btn');
+      if (sortBtn) {
+        sortBtn.textContent = sortByUsage ? 'Sorteer: Meest gebruikt' : 'Sorteer: Opgeslagen';
+      }
+      populateCloudInputsFromConfig();
+      renderAll();
+      updateLivePreview();
+
+      if (cloudConfig.urlOrClientId && cloudConfig.mode === 'google_drive' && restoreDriveSession()) {
+        syncFromCloud(false);
+      }
+    });
+  </script>
+</body>
+</html>
