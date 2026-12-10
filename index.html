@@ -116,58 +116,6 @@
     <!-- TAB 1: QUICK SCAN -->
     <section id="tab-scan" class="space-y-2.5">
 
-      <!-- Shift Quick-Repeat Bar -->
-      <div class="bg-slate-900/90 border border-amber-400/25 rounded-2xl p-3.5 space-y-2.5 shadow-md">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-extrabold uppercase tracking-wider text-amber-400">⚡ Vandaag · Snelle herhaling</span>
-          <span id="total-items-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">0 codes</span>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            id="active-route-btn"
-            onclick="openActiveRoute()"
-            class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500/15 via-slate-800/95 to-slate-800 hover:from-amber-500/25 border border-amber-400/45 text-left transition"
-          >
-            <div class="min-w-0">
-              <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Actieve Ronde (opnieuw scannen)</div>
-              <div id="active-route-label" class="text-sm font-extrabold text-white truncate">Geen actieve ronde gekozen</div>
-            </div>
-            <span class="w-8 h-8 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-300 font-black text-sm flex items-center justify-center shrink-0">⛶</span>
-          </button>
-
-          <button
-            type="button"
-            id="last-scanned-btn"
-            onclick="openLastScanned()"
-            class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500/10 via-slate-800/95 to-slate-800 hover:from-sky-500/20 border border-sky-500/35 text-left transition"
-          >
-            <div class="min-w-0">
-              <div class="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">Laatst geopend</div>
-              <div id="last-scanned-label" class="text-sm font-bold text-slate-100 truncate">Nog niets geopend</div>
-            </div>
-            <span class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-300 font-black text-sm flex items-center justify-center shrink-0">↺</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Pinned Favorites Grid -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-3 shadow-md">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">★ Snelle Favorieten</h2>
-          <button
-            type="button"
-            id="sort-mode-btn"
-            onclick="toggleSortMode()"
-            class="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-[11px] font-bold text-indigo-200 transition"
-          >
-            Sorteer: Opgeslagen
-          </button>
-        </div>
-        <div id="favorites-grid" class="flex sm:grid sm:grid-cols-3 gap-2 overflow-x-auto sm:overflow-visible no-scrollbar pb-1 sm:pb-0"></div>
-      </div>
-
       <!-- Dedicated Route Selector Dropdown -->
       <div class="bg-slate-900/90 border border-sky-500/25 rounded-2xl p-3.5 space-y-2.5 shadow-md">
         <div class="flex items-center justify-between gap-2">
@@ -192,6 +140,22 @@
             Open
           </button>
         </div>
+      </div>
+
+      <!-- Pinned Favorites Grid -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-3 shadow-md">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">★ Snelle Favorieten</h2>
+          <button
+            type="button"
+            id="sort-mode-btn"
+            onclick="toggleSortMode()"
+            class="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-[11px] font-bold text-indigo-200 transition"
+          >
+            Sorteer: Opgeslagen
+          </button>
+        </div>
+        <div id="favorites-grid" class="flex sm:grid sm:grid-cols-3 gap-2 overflow-x-auto sm:overflow-visible no-scrollbar pb-1 sm:pb-0"></div>
       </div>
 
       <!-- Search & Filter All Saved Codes -->
