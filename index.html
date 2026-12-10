@@ -66,8 +66,16 @@
   <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/90 px-3 sm:px-4 py-3 shadow-lg">
     <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
-        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-400 text-slate-950 font-black flex items-center justify-center text-sm shrink-0 shadow-md shadow-amber-500/20">
-          bp
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-400 text-slate-950 flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20" aria-hidden="true">
+          <svg viewBox="0 0 28 28" class="w-5 h-5 sm:w-6 sm:h-6" fill="currentColor">
+            <rect x="2" y="5" width="2.2" height="18" rx="0.6" />
+            <rect x="5.6" y="5" width="1.2" height="18" rx="0.5" />
+            <rect x="8.2" y="5" width="3.2" height="18" rx="0.6" />
+            <rect x="12.8" y="5" width="1.4" height="18" rx="0.5" />
+            <rect x="15.6" y="5" width="2.8" height="18" rx="0.6" />
+            <rect x="19.8" y="5" width="1.2" height="18" rx="0.5" />
+            <rect x="22.4" y="5" width="3.6" height="18" rx="0.6" />
+          </svg>
         </div>
         <div class="min-w-0 flex-1 overflow-hidden">
           <div class="flex items-center gap-1.5 min-w-0">
@@ -155,7 +163,7 @@
             Sorteer: Opgeslagen
           </button>
         </div>
-        <div id="favorites-grid" class="flex sm:grid sm:grid-cols-3 gap-2 overflow-x-auto sm:overflow-visible no-scrollbar pb-1 sm:pb-0"></div>
+        <div id="favorites-grid" class="space-y-2.5"></div>
       </div>
 
       <!-- Search & Filter All Saved Codes -->
@@ -2048,33 +2056,70 @@
       if (!grid) return;
       grid.innerHTML = '';
 
-      const favs = getSortedItems(items.filter((i) => i.favorite));
-      if (favs.length === 0) {
-        grid.innerHTML = '<p class="col-span-2 sm:col-span-3 text-xs text-slate-400">Nog geen favorieten vastgezet.</p>';
-        return;
-      }
+      const loginEntries = getSortedItems(items.filter((i) => i.category === 'auth'));
+      const printerEntries = getSortedItems(items.filter((i) => i.category === 'printer'));
+      const orderedSeq = [...loginEntries, ...printerEntries].map((i) => i.id);
 
-      favs.forEach((item) => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.onclick = () => openScannerModal(item.id, favs.map((f) => f.id), favs.findIndex((f) => f.id === item.id));
-        const st = categoryStyles(item.category);
-        const isActiveRoute = item.id === activeRouteId;
-        card.className =
-          'shrink-0 w-36 sm:w-auto p-2.5 sm:p-3 rounded-2xl border text-left flex flex-col justify-between gap-1 active:scale-[0.98] transition shadow-sm ' +
-          st.favCard +
-          (isActiveRoute ? ' ring-2 ring-amber-400/80' : '');
+      const buildLine = (lineTitle, lineEntries, emptyMsg) => {
+        const lineWrap = document.createElement('div');
+        lineWrap.className = 'space-y-1.5';
 
-        card.innerHTML = `
-          <div class="flex items-center justify-between gap-1">
-            <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md ${st.badge}">${escapeHtml(st.label)}</span>
-            <span class="text-[10px] font-mono font-bold ${st.fmt}">${escapeHtml(item.format)}</span>
-          </div>
-          <div class="text-sm font-extrabold text-white truncate">${escapeHtml(item.name)}</div>
-          <div class="text-xs font-mono text-slate-300 truncate">${item.isSecret ? '••••••' : escapeHtml(item.value)}</div>
+        const header = document.createElement('div');
+        header.className = 'flex items-center justify-between gap-2';
+        header.innerHTML = `
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-300">${escapeHtml(lineTitle)}</span>
+          <span class="text-[10px] font-mono text-slate-400">${lineEntries.length}</span>
         `;
-        grid.appendChild(card);
-      });
+        lineWrap.appendChild(header);
+
+        const row = document.createElement('div');
+        row.className = 'flex gap-2 overflow-x-auto no-scrollbar pb-0.5';
+
+        if (lineEntries.length === 0) {
+          row.innerHTML = `<p class="text-xs text-slate-500 py-1">${escapeHtml(emptyMsg)}</p>`;
+          lineWrap.appendChild(row);
+          return lineWrap;
+        }
+
+        lineEntries.forEach((item) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          const seqIdx = Math.max(orderedSeq.indexOf(item.id), 0);
+          card.onclick = () => openScannerModal(item.id, orderedSeq, seqIdx);
+          const st = categoryStyles(item.category);
+          card.className =
+            'shrink-0 min-w-[148px] max-w-[210px] p-2.5 rounded-2xl border text-left flex flex-col justify-between gap-1 active:scale-[0.98] transition shadow-sm ' +
+            st.favCard;
+
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md ${st.badge}">${escapeHtml(st.label)}</span>
+              <span class="text-[10px] font-mono font-bold ${st.fmt}">${escapeHtml(item.format)}</span>
+            </div>
+            <div class="text-sm font-extrabold text-white truncate">${escapeHtml(item.name)}</div>
+            <div class="text-xs font-mono text-slate-300 truncate">${item.isSecret ? '••••••' : escapeHtml(item.value)}</div>
+          `;
+          row.appendChild(card);
+        });
+
+        lineWrap.appendChild(row);
+        return lineWrap;
+      };
+
+      grid.appendChild(
+        buildLine(
+          'Lijn 1 · Login',
+          loginEntries,
+          'Geen entries in categorie Login.',
+        ),
+      );
+      grid.appendChild(
+        buildLine(
+          'Lijn 2 · Printer',
+          printerEntries,
+          'Geen entries in categorie Printer.',
+        ),
+      );
     }
 
     function renderRouteDropdown() {
